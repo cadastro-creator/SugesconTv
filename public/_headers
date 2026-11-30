@@ -22,6 +22,12 @@
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'
   Cache-Control: no-cache
 
+# Tela de notícias: pode ser exibida dentro do próprio SugesconTv (TV e prévia).
+/noticias
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'
+  Cache-Control: no-cache
+
 # Diagnóstico da TV: também pode ser exibido dentro do próprio SugesconTv.
 /diagnostico
   ! Content-Security-Policy

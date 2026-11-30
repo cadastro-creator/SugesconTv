@@ -215,6 +215,18 @@ export function modeloCotacao(simbolo, nome) {
   return { ok: true, tipo: 'site', nome: titulo, url: cotacao(s.includes('|') ? s : s + '|1D', titulo) };
 }
 
+// Caminho da tela de notícias com até 4 temas (interesses), um por quadrante.
+export function modeloNoticias(temas) {
+  const lista = [];
+  for (const t of temas || []) {
+    const s = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (s && !lista.some((x) => x.toLowerCase() === s.toLowerCase())) lista.push(s);
+    if (lista.length >= 4) break;
+  }
+  if (!lista.length) return null;
+  return '/noticias?' + lista.map((t) => 't=' + encodeURIComponent(t)).join('&');
+}
+
 export const MODELOS = [
   { id: 'dolar', nome: 'Dólar (USD/BRL)', url: cotacao('FX_IDC:USDBRL|1D') },
   { id: 'euro', nome: 'Euro (EUR/BRL)', url: cotacao('FX_IDC:EURBRL|1D') },
@@ -225,6 +237,10 @@ export const MODELOS = [
   { id: 'cobre', nome: 'Cobre (US$/t e R$/t)', caminho: '/cotacoes?ativos=cobre' },
   { id: 'aluminio', nome: 'Alumínio (US$/t e R$/t)', caminho: '/cotacoes?ativos=aluminio' },
   { id: 'metais-dolar', nome: 'Cobre, Alumínio e Dólar', caminho: '/cotacoes?ativos=cobre,aluminio,dolar' },
+  // Notícias: tela própria do SugesconTv (/noticias), até 4 temas na mesma página.
+  { id: 'noticias-varejo-eletrico', nome: 'Notícias: varejo, materiais elétricos, cobre e construção', caminho: modeloNoticias(['varejo', 'materiais elétricos', 'cobre', 'construção civil']) },
+  { id: 'noticias-varejo', nome: 'Notícias: varejo', caminho: modeloNoticias(['varejo']) },
+  { id: 'noticias-eletricos', nome: 'Notícias: materiais elétricos', caminho: modeloNoticias(['materiais elétricos']) },
   // Tela de diagnóstico: versão do navegador da TV e teste de desenho de gráficos.
   { id: 'diagnostico', nome: 'Diagnóstico da TV', caminho: '/diagnostico' },
   {
