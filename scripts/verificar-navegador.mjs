@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { criarServidor } from './servidor-local.mjs';
 import { buscarFalso } from './cotacoes-falsas.mjs';
-import { buscarNoticiasFalso } from './noticias-falsas.mjs';
+import { buscarTudoFalso } from './noticias-falsas.mjs';
 
 const SENHA = 'senha-e2e';
-const servidor = criarServidor({ senha: SENHA, buscar: (url, op) => (String(url).includes('news.google.com') ? buscarNoticiasFalso()(url, op) : buscarFalso()(url, op)) });
+const servidor = criarServidor({ senha: SENHA, buscar: buscarTudoFalso(buscarFalso()) });
 await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
 const BASE = `http://localhost:${servidor.address().port}`;
 
@@ -369,6 +369,23 @@ try {
   assert.match(textoNot, /Preço do cobre sobe/);
   if (process.env.CAPTURAS) await noticias.screenshot({ path: process.env.CAPTURAS + '/noticias.png' });
   passo('tela de notícias: 4 interesses na mesma página');
+
+  const misto = await contexto.newPage();
+  vigiar(misto, 'noticias-clima');
+  await misto.goto(`${BASE}/noticias?t=varejo&t=materiais%20el%C3%A9tricos&t=cobre&t=clima%3A%20Curitiba`);
+  await misto.waitForSelector('.nt-q4 .nt-dia');
+  assert.equal(await misto.locator('.nt-quadro').count(), 4);
+  const textoClima = await misto.locator('.nt-q4').innerText();
+  assert.match(textoClima, /CLIMA · CURITIBA - PARANÁ/);
+  assert.match(textoClima, /23°|22°/);
+  assert.match(textoClima, /Parcialmente nublado/);
+  assert.match(textoClima, /Tempestade/);
+  assert.match(textoClima, /chuva 80%/);
+  assert.match(await misto.locator('.nt-q1').innerText(), /Preço do cobre sobe/);
+  if (process.env.CAPTURAS) await misto.screenshot({ path: process.env.CAPTURAS + '/noticias-clima.png' });
+  await misto.setViewportSize({ width: 600, height: 1000 });
+  if (process.env.CAPTURAS) await misto.screenshot({ path: process.env.CAPTURAS + '/noticias-clima-vertical.png' });
+  passo('tela mista: 3 notícias e 1 clima na mesma página');
 
   const diag = await contexto.newPage();
   vigiar(diag, 'diagnostico');

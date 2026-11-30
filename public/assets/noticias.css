@@ -98,3 +98,29 @@ html.nt, body.nt {
   .nt-n1 .nt-titulo { font-size: 4vw; max-height: 10vw; }
   .nt-rodape { font-size: 2.4vw; }
 }
+
+/* Quadrante de clima */
+.nt-clima .nt-tema { color: #ffd166; border-bottom-color: #ffd166; }
+.nt-agora { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; margin-bottom: 1vh; }
+.nt-temp { font-size: 11vh; font-weight: bold; line-height: 1; margin-right: 1.6vw; }
+.nt-agora-info { display: block; min-width: 0; }
+.nt-condicao { display: block; font-size: 3.4vh; font-weight: bold; }
+.nt-detalhes { display: block; font-size: 2vh; color: #8796a8; margin-top: 0.4vh; }
+.nt-dia { display: -webkit-box; display: -webkit-flex; display: flex; font-size: 2.4vh; line-height: 1.2; }
+.nt-dia-nome { width: 20%; font-weight: bold; }
+.nt-dia-texto { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; color: #c7d2df; overflow: hidden; white-space: nowrap; }
+.nt-dia-temp { width: 22%; text-align: right; font-weight: bold; }
+.nt-dia-chuva { width: 20%; text-align: right; color: #7fd3ea; }
+.nt-n1 .nt-temp { font-size: 18vh; }
+.nt-n1 .nt-condicao { font-size: 5vh; }
+.nt-n1 .nt-detalhes { font-size: 2.8vh; }
+.nt-n1 .nt-dia { font-size: 3.4vh; }
+@media (orientation: portrait) {
+  .nt-temp { font-size: 11vw; }
+  .nt-condicao { font-size: 3.6vw; }
+  .nt-detalhes { font-size: 2.4vw; }
+  .nt-dia { font-size: 3vw; }
+  .nt-n1 .nt-temp { font-size: 20vw; }
+  .nt-n1 .nt-condicao { font-size: 5vw; }
+  .nt-n1 .nt-dia { font-size: 4vw; }
+}
