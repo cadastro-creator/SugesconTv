@@ -452,7 +452,7 @@ function editoresNoticias(item, i) {
             atualizarPrevia();
           }
         },
-        h('span', { class: 'noticias-titulo' }, `Interesses da página ${j + 1} (até 4 quadrantes):`),
+        h('span', { class: 'noticias-titulo' }, `Interesses da página ${j + 1} (até 4 quadrantes; clima: digite “clima: cidade”):`),
         h('div', { class: 'em-linha' }, campos[0], campos[1]),
         h('div', { class: 'em-linha' }, campos[2], campos[3], h('button', { class: 'botao pequeno', type: 'submit' }, 'Salvar interesses')),
         msg

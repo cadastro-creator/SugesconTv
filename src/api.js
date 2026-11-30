@@ -4,6 +4,7 @@ import { analisarLink, nomeSugerido, validarEndereco } from '../public/assets/li
 import { verificarExibicao } from './verificar.js';
 import { lerLista, obterCotacoes } from './cotacoes.js';
 import { lerTemas, obterNoticias } from './noticias.js';
+import { lerCidade, obterClima } from './clima.js';
 import { acordarRobo, chaveFoto, emModoImagem, marcarFotos, tokenFotos } from './fotos.js';
 
 // Última verificação do robô das fotos nesta instância (poupa leituras do KV).
@@ -254,6 +255,37 @@ export async function tratar(req, env, opcoes = {}) {
       dados.atrasado = true;
     }
     const resp = json(dados, 200, { 'Cache-Control': dados.atrasado ? 'no-store' : 'public, max-age=900' });
+    if (cache && !dados.atrasado) await cache.put(chaveCache, resp.clone());
+    return resp;
+  }
+
+  // Clima de uma cidade (público; guardado por 30 min no cache do Cloudflare).
+  if (caminho === '/api/clima') {
+    if (metodo !== 'GET') return falha(405, 'Método não permitido.');
+    const cidade = lerCidade(url.searchParams.get('c'));
+    if (!cidade) return falha(400, 'Informe a cidade (c=Curitiba).');
+    const chaveKv = ('clima:' + cidade.toLowerCase()).slice(0, 500);
+    const cache = typeof caches !== 'undefined' ? caches.default : null;
+    const chaveCache = new Request(url.origin + '/api/clima?c=' + encodeURIComponent(cidade));
+    if (cache) {
+      const guardada = await cache.match(chaveCache);
+      if (guardada) return guardada;
+    }
+    let dados;
+    let motivo = '';
+    try {
+      dados = await obterClima(cidade, opcoes.buscar);
+      const anterior = await kv.get(chaveKv, 'json');
+      if (!anterior || Date.now() - Date.parse(anterior.atualizadoEm) > 60 * 60000) {
+        await kv.put(chaveKv, JSON.stringify(dados));
+      }
+    } catch (e) {
+      motivo = e && e.message ? e.message : '';
+      dados = await kv.get(chaveKv, 'json');
+      if (!dados) return falha(502, 'Clima indisponível no momento.' + (motivo ? ' (' + motivo + ')' : ''));
+      dados.atrasado = true;
+    }
+    const resp = json(dados, 200, { 'Cache-Control': dados.atrasado ? 'no-store' : 'public, max-age=1800' });
     if (cache && !dados.atrasado) await cache.put(chaveCache, resp.clone());
     return resp;
   }

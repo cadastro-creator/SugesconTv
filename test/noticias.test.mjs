@@ -71,3 +71,33 @@ test('API /api/noticias: pública, valida os temas e usa a última cópia boa se
   assert.equal((await pedir('?t=outro', buscarNoticiasFalso(true))).status, 502);
   assert.equal((await tratar(new Request('https://painel.exemplo.com/api/noticias?t=a', { method: 'POST' }), env, {})).status, 405);
 });
+
+import { lerCidade, obterClima, textoTempo } from '../src/clima.js';
+import { buscarClimaFalso } from '../scripts/noticias-falsas.mjs';
+
+test('clima: previsão lida com agora e próximos dias', async () => {
+  const r = await obterClima('Curitiba', buscarClimaFalso());
+  assert.equal(r.cidade, 'Curitiba - Paraná');
+  assert.deepEqual(r.agora, { temp: 23, sensacao: 23, umidade: 68, vento: 11, texto: 'Parcialmente nublado' });
+  assert.equal(r.dias.length, 4);
+  assert.deepEqual(r.dias[1], { data: '2026-12-01', texto: 'Chuva', min: 16, max: 24, chuva: 80 });
+  assert.equal(textoTempo(999), 'Tempo indefinido');
+  assert.equal(lerCidade('  São   Paulo<x> '), 'São Paulo x');
+  await assert.rejects(obterClima('Inexistente', buscarClimaFalso()), /cidade não encontrada/);
+  await assert.rejects(obterClima('Curitiba', buscarClimaFalso(true)));
+});
+
+test('API /api/clima: pública, valida a cidade e usa a última cópia boa se a fonte cair', async () => {
+  const env = { PAINEL_KV: criarKvMemoria(), ADMIN_PASSWORD: 'x' };
+  const pedir = (consulta, buscar) => tratar(new Request('https://painel.exemplo.com/api/clima' + consulta), env, { buscar });
+  assert.equal((await pedir('', buscarClimaFalso())).status, 400);
+  const ok = await pedir('?c=Curitiba', buscarClimaFalso());
+  assert.equal(ok.status, 200);
+  assert.match(ok.headers.get('cache-control'), /max-age=1800/);
+  assert.equal((await ok.json()).agora.temp, 23);
+  const reserva = await pedir('?c=Curitiba', buscarClimaFalso(true));
+  assert.equal((await reserva.json()).atrasado, true);
+  const sem = await pedir('?c=Londrina', buscarClimaFalso(true));
+  assert.equal(sem.status, 502);
+  assert.match((await sem.json()).erro, /Clima indisponível/);
+});
