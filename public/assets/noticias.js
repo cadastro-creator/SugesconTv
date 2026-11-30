@@ -244,7 +244,10 @@
     var a = d.agora;
     var topo = el('div', 'cl-atual');
     var esq = el('div', 'cl-atual-esq');
-    esq.appendChild(el('div', 'cl-rotulo', 'Clima atual · ' + hora(d.atualizadoEm)));
+    var rotulo = a.fonte === 'estacao' && a.medidoEm
+      ? 'Medido às ' + hora(a.medidoEm) + ' · ' + a.estacao + (a.distanciaKm ? ' (' + a.distanciaKm + ' km)' : '')
+      : 'Clima atual · ' + hora(d.atualizadoEm) + ' (previsão)';
+    esq.appendChild(el('div', 'cl-rotulo', rotulo));
     var linha = el('div', 'cl-linha');
     linha.appendChild(icone(a.codigo, a.noite));
     var temp = el('span', 'cl-temp', a.temp === null ? '--' : String(a.temp));
