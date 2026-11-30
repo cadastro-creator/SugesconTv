@@ -75,12 +75,26 @@ test('API /api/noticias: pública, valida os temas e usa a última cópia boa se
 import { lerCidade, obterClima, textoTempo } from '../src/clima.js';
 import { buscarClimaFalso } from '../scripts/noticias-falsas.mjs';
 
-test('clima: previsão lida com agora e próximos dias', async () => {
-  const r = await obterClima('Curitiba', buscarClimaFalso());
+test('clima: previsão lida com agora, dias (com ontem) e horas', async () => {
+  const quando = Date.parse('2026-11-30T15:30:00Z'); // 12:30 em Brasília
+  const r = await obterClima('Curitiba', buscarClimaFalso(false, () => quando), quando);
   assert.equal(r.cidade, 'Curitiba - Paraná');
-  assert.deepEqual(r.agora, { temp: 23, sensacao: 23, umidade: 68, vento: 11, texto: 'Parcialmente nublado' });
-  assert.equal(r.dias.length, 4);
-  assert.deepEqual(r.dias[1], { data: '2026-12-01', texto: 'Chuva', min: 16, max: 24, chuva: 80 });
+  assert.equal(r.hoje, '2026-11-30');
+  assert.equal(r.agora.codigo, 95, 'usa a hora atual de Brasília (12h)');
+  assert.equal(r.agora.texto, 'Tempestade');
+  assert.equal(r.agora.noite, false);
+  assert.equal(r.agora.umidade, 68);
+  assert.equal(r.agora.vento, 11);
+  assert.equal(r.agora.pressao, 1015);
+  assert.equal(r.agora.visibilidadeKm, 10);
+  assert.equal(r.agora.uv, 8);
+  assert.equal(r.agora.orvalho, 15);
+  assert.equal(r.dias.length, 7);
+  assert.equal(r.dias[0].data, '2026-11-29', 'primeiro dia é ontem');
+  assert.equal(r.dias[1].data, '2026-11-30');
+  assert.deepEqual(r.dias[2], { data: '2026-12-01', codigo: 63, texto: 'Chuva', min: 16, max: 24, chuva: 80 });
+  assert.deepEqual(r.horas.map((h) => h.hora), ['12', '14', '16', '18', '20', '22', '00', '02']);
+  assert.equal(r.horas[4].noite, true);
   assert.equal(textoTempo(999), 'Tempo indefinido');
   assert.equal(lerCidade('  São   Paulo<x> '), 'São Paulo x');
   await assert.rejects(obterClima('Inexistente', buscarClimaFalso()), /cidade não encontrada/);
@@ -93,8 +107,8 @@ test('API /api/clima: pública, valida a cidade e usa a última cópia boa se a 
   assert.equal((await pedir('', buscarClimaFalso())).status, 400);
   const ok = await pedir('?c=Curitiba', buscarClimaFalso());
   assert.equal(ok.status, 200);
-  assert.match(ok.headers.get('cache-control'), /max-age=1800/);
-  assert.equal((await ok.json()).agora.temp, 23);
+  assert.match(ok.headers.get('cache-control'), /max-age=300/);
+  assert.equal((await ok.json()).agora.umidade, 68);
   const reserva = await pedir('?c=Curitiba', buscarClimaFalso(true));
   assert.equal((await reserva.json()).atrasado, true);
   const sem = await pedir('?c=Londrina', buscarClimaFalso(true));

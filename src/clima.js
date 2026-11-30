@@ -37,38 +37,66 @@ async function pegar(url, buscar) {
 
 const arred = (v) => (typeof v === 'number' && isFinite(v) ? Math.round(v) : null);
 
-export async function obterClima(cidade, buscar = fetch) {
+// Em duas chamadas leves (dias com o de ontem; horas das próximas 48 h): o Open-Meteo gratuito recusa chamadas pesadas.
+export async function obterClima(cidade, buscar = fetch, agora = Date.now()) {
   const geo = await pegar(
     `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cidade)}&count=1&language=pt&countryCode=BR&format=json`,
     buscar
   );
   const local = geo && geo.results && geo.results[0];
   if (!local) throw new Error('cidade não encontrada');
-  const campos = 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m';
-  const dia = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max';
-  const p = await pegar(
-    `https://api.open-meteo.com/v1/forecast?latitude=${local.latitude}&longitude=${local.longitude}&current=${campos}&daily=${dia}&timezone=auto&forecast_days=4`,
-    buscar
-  );
-  if (!p || !p.current || !p.daily || !p.daily.time) throw new Error('sem dados');
-  const d = p.daily;
-  const dias = d.time.map((data, i) => ({
+  const base = `https://api.open-meteo.com/v1/forecast?latitude=${local.latitude}&longitude=${local.longitude}&timezone=auto`;
+  const horaVars = 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,pressure_msl,wind_speed_10m,dew_point_2m,visibility,uv_index,precipitation_probability';
+  const diaVars = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max';
+  const [pd, ph] = await Promise.all([
+    pegar(`${base}&past_days=1&forecast_days=6&daily=${diaVars}`, buscar),
+    pegar(`${base}&forecast_days=2&hourly=${horaVars}`, buscar)
+  ]);
+  if (!pd || !pd.daily || !pd.daily.time || !ph || !ph.hourly || !ph.hourly.time) throw new Error('sem dados');
+  const d = pd.daily;
+  const h = ph.hourly;
+  // Hora local da cidade (o Open-Meteo devolve as horas já no fuso dela).
+  const local_ = new Date(agora + (ph.utc_offset_seconds || 0) * 1000).toISOString();
+  const i = Math.max(0, h.time.indexOf(local_.slice(0, 13) + ':00'));
+  const hoje = h.time[i].slice(0, 10);
+  const noite = (k) => h.is_day && h.is_day[k] === 0;
+  const dias = d.time.map((data, k) => ({
     data,
-    texto: textoTempo(d.weather_code[i]),
-    min: arred(d.temperature_2m_min[i]),
-    max: arred(d.temperature_2m_max[i]),
-    chuva: arred(d.precipitation_probability_max && d.precipitation_probability_max[i])
+    codigo: d.weather_code[k],
+    texto: textoTempo(d.weather_code[k]),
+    min: arred(d.temperature_2m_min[k]),
+    max: arred(d.temperature_2m_max[k]),
+    chuva: arred(d.precipitation_probability_max && d.precipitation_probability_max[k])
   }));
+  const horas = [];
+  for (let k = i; k < h.time.length && horas.length < 8; k += 2) {
+    horas.push({
+      hora: h.time[k].slice(11, 13),
+      temp: arred(h.temperature_2m[k]),
+      chuva: arred(h.precipitation_probability && h.precipitation_probability[k]),
+      codigo: h.weather_code[k],
+      noite: noite(k)
+    });
+  }
+  const km = typeof h.visibility[i] === 'number' ? Math.round(h.visibility[i] / 1000) : null;
   return {
-    atualizadoEm: new Date().toISOString(),
+    atualizadoEm: new Date(agora).toISOString(),
     cidade: local.name + (local.admin1 && local.admin1 !== local.name ? ' - ' + local.admin1 : ''),
+    hoje,
     agora: {
-      temp: arred(p.current.temperature_2m),
-      sensacao: arred(p.current.apparent_temperature),
-      umidade: arred(p.current.relative_humidity_2m),
-      vento: arred(p.current.wind_speed_10m),
-      texto: textoTempo(p.current.weather_code)
+      temp: arred(h.temperature_2m[i]),
+      sensacao: arred(h.apparent_temperature[i]),
+      umidade: arred(h.relative_humidity_2m[i]),
+      vento: arred(h.wind_speed_10m[i]),
+      pressao: arred(h.pressure_msl[i]),
+      visibilidadeKm: km,
+      uv: arred(h.uv_index[i]),
+      orvalho: arred(h.dew_point_2m[i]),
+      codigo: h.weather_code[i],
+      noite: noite(i),
+      texto: textoTempo(h.weather_code[i])
     },
-    dias
+    dias,
+    horas
   };
 }

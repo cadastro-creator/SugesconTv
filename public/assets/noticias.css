@@ -101,26 +101,55 @@ html.nt, body.nt {
 
 /* Quadrante de clima */
 .nt-clima .nt-tema { color: #ffd166; border-bottom-color: #ffd166; }
-.nt-agora { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; margin-bottom: 1vh; }
-.nt-temp { font-size: 11vh; font-weight: bold; line-height: 1; margin-right: 1.6vw; }
-.nt-agora-info { display: block; min-width: 0; }
-.nt-condicao { display: block; font-size: 3.4vh; font-weight: bold; }
-.nt-detalhes { display: block; font-size: 2vh; color: #8796a8; margin-top: 0.4vh; }
-.nt-dia { display: -webkit-box; display: -webkit-flex; display: flex; font-size: 2.4vh; line-height: 1.2; }
-.nt-dia-nome { width: 20%; font-weight: bold; }
-.nt-dia-texto { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; color: #c7d2df; overflow: hidden; white-space: nowrap; }
-.nt-dia-temp { width: 22%; text-align: right; font-weight: bold; }
-.nt-dia-chuva { width: 20%; text-align: right; color: #7fd3ea; }
-.nt-n1 .nt-temp { font-size: 18vh; }
-.nt-n1 .nt-condicao { font-size: 5vh; }
-.nt-n1 .nt-detalhes { font-size: 2.8vh; }
-.nt-n1 .nt-dia { font-size: 3.4vh; }
+.cl-atual { display: -webkit-box; display: -webkit-flex; display: flex; background: #131d2b; border-radius: 1vh; padding: 1.2vh 1.2vw; margin-bottom: 1vh; }
+.cl-atual-esq { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-right: 1.6vw; }
+.cl-rotulo { font-size: 1.9vh; color: #8796a8; }
+.cl-linha { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
+.cl-icone { width: 8vh; height: 8vh; margin-right: 0.6vw; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.cl-temp { font-size: 8vh; font-weight: bold; line-height: 1; }
+.cl-grau { font-size: 3vh; font-weight: normal; color: #8796a8; margin-left: 0.3vw; vertical-align: top; }
+.cl-condicao { font-size: 2.8vh; font-weight: bold; margin-top: 0.4vh; }
+.cl-dados { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; min-width: 0; -webkit-align-content: center; align-content: center; }
+.cl-dado { width: 33.333%; box-sizing: border-box; padding: 0.3vh 0.4vw; min-width: 0; }
+.cl-dado-rotulo { display: block; font-size: 1.6vh; color: #8796a8; white-space: nowrap; overflow: hidden; }
+.cl-dado-valor { display: block; font-size: 2.3vh; font-weight: bold; white-space: nowrap; }
+.cl-dias { display: -webkit-box; display: -webkit-flex; display: flex; }
+.cl-dia { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-width: 0; text-align: center; background: #131d2b; border-radius: 1vh; padding: 0.8vh 0.2vw; margin-right: 0.5vw; }
+.cl-dia:last-child { margin-right: 0; }
+.cl-hoje { background: #1c2c44; border: 1px solid #ffd166; }
+.cl-dia-nome { font-size: 1.7vh; font-weight: bold; white-space: nowrap; overflow: hidden; }
+.cl-dia .cl-icone { width: 6vh; height: 6vh; margin: 0.4vh auto; display: block; }
+.cl-dia-temp { font-size: 2.2vh; }
+.cl-max { font-weight: bold; margin-right: 0.5vw; }
+.cl-min { color: #8796a8; }
+.cl-dia-chuva { font-size: 1.6vh; color: #7fd3ea; margin-top: 0.2vh; }
+.cl-horas { margin-top: 1.2vh; }
+.cl-horas-titulo { font-size: 2.2vh; font-weight: bold; margin-bottom: 0.6vh; }
+.cl-faixa { display: -webkit-box; display: -webkit-flex; display: flex; }
+.cl-hora { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-width: 0; text-align: center; background: #131d2b; border-radius: 1vh; padding: 0.8vh 0.2vw; margin-right: 0.4vw; }
+.cl-hora:last-child { margin-right: 0; }
+.cl-hora-nome { font-size: 1.9vh; color: #c7d2df; }
+.cl-hora .cl-icone { width: 5vh; height: 5vh; margin: 0.4vh auto; display: block; }
+.cl-hora-temp { font-size: 2.3vh; font-weight: bold; }
+.cl-hora-chuva { font-size: 1.6vh; color: #7fd3ea; }
+.cl-grande .cl-icone { width: 12vh; height: 12vh; }
+.cl-grande .cl-temp { font-size: 12vh; }
+.cl-grande .cl-condicao { font-size: 3.6vh; }
+.cl-grande .cl-dado-valor { font-size: 2.8vh; }
+.cl-grande .cl-dado-rotulo { font-size: 2vh; }
+.cl-grande .cl-dia .cl-icone, .cl-grande .cl-hora .cl-icone { width: 7vh; height: 7vh; }
+.cl-grande .cl-dia-nome { font-size: 2.4vh; }
+.cl-grande .cl-dia-temp { font-size: 2.8vh; }
+.cl-grande .cl-hora-nome, .cl-grande .cl-hora-temp { font-size: 2.6vh; }
 @media (orientation: portrait) {
-  .nt-temp { font-size: 11vw; }
-  .nt-condicao { font-size: 3.6vw; }
-  .nt-detalhes { font-size: 2.4vw; }
-  .nt-dia { font-size: 3vw; }
-  .nt-n1 .nt-temp { font-size: 20vw; }
-  .nt-n1 .nt-condicao { font-size: 5vw; }
-  .nt-n1 .nt-dia { font-size: 4vw; }
+  .cl-icone { width: 8vw; height: 8vw; }
+  .cl-temp { font-size: 8vw; }
+  .cl-condicao { font-size: 3vw; }
+  .cl-rotulo, .cl-dado-rotulo { font-size: 2vw; }
+  .cl-dado-valor { font-size: 2.6vw; }
+  .cl-dia-nome, .cl-dia-temp, .cl-hora-nome, .cl-hora-temp { font-size: 2.4vw; }
+  .cl-dia-chuva, .cl-hora-chuva { font-size: 1.9vw; }
+  .cl-dia .cl-icone, .cl-hora .cl-icone { width: 6vw; height: 6vw; }
+  .cl-grande .cl-icone { width: 12vw; height: 12vw; }
+  .cl-grande .cl-temp { font-size: 12vw; }
 }
