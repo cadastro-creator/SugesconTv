@@ -2,7 +2,8 @@
 (function () {
   'use strict';
 
-  var ATUALIZAR_MS = 15 * 60000;
+  var ATUALIZAR_MS = 15 * 60000; // notícias
+  var CLIMA_MS = 5 * 60000; // clima (tempo quase real)
   var DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   var slots = []; // { tipo: 'noticia'|'clima', tema|cidade, dados, falhou }
   var atualizadoEm = null;
@@ -93,36 +94,131 @@
     return caixa;
   }
 
-  function quadroClima(slot) {
-    var caixa = el('div', 'nt-caixa nt-clima');
+  var NS = 'http://www.w3.org/2000/svg';
+
+  function svg(tag, atributos) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in atributos) if (atributos.hasOwnProperty(k)) e.setAttribute(k, atributos[k]);
+    return e;
+  }
+
+  // Ícone do tempo desenhado em SVG (códigos WMO do Open-Meteo). noite: lua em vez de sol.
+  function icone(codigo, noite) {
+    var raiz = svg('svg', { viewBox: '0 0 64 64', 'class': 'cl-icone' });
+    var nuvem = 'M18 46a9 9 0 0 1-1-18 14 14 0 0 1 27-3 10.5 10.5 0 0 1 3 21z';
+    var chuva = codigo >= 51 && codigo <= 67 || codigo >= 80 && codigo <= 82;
+    var neve = codigo >= 71 && codigo <= 77 || codigo === 85 || codigo === 86;
+    var raio = codigo >= 95;
+    var neblina = codigo === 45 || codigo === 48;
+    var nublado = codigo >= 2;
+    var astro = codigo <= 2 || codigo === 80 || codigo === 81;
+    var i;
+    if (astro) {
+      if (noite) {
+        raiz.appendChild(svg('path', { d: 'M34 8a16 16 0 1 0 16 22A13 13 0 0 1 34 8z', fill: '#cdd9ff', transform: nublado ? 'translate(-6 -2)' : 'translate(0 6)' }));
+      } else {
+        var cx = nublado ? 24 : 32;
+        var cy = nublado ? 24 : 32;
+        raiz.appendChild(svg('circle', { cx: cx, cy: cy, r: nublado ? 9 : 12, fill: '#ffc83d' }));
+        if (!nublado) {
+          for (i = 0; i < 8; i++) {
+            var ang = (i * Math.PI) / 4;
+            raiz.appendChild(
+              svg('line', { x1: 32 + Math.cos(ang) * 17, y1: 32 + Math.sin(ang) * 17, x2: 32 + Math.cos(ang) * 23, y2: 32 + Math.sin(ang) * 23, stroke: '#ffc83d', 'stroke-width': 3, 'stroke-linecap': 'round' })
+            );
+          }
+        }
+      }
+    }
+    if (nublado) {
+      raiz.appendChild(svg('path', { d: nuvem, fill: codigo >= 61 || raio ? '#8d9bb0' : '#d5deea', transform: astro ? 'translate(3 3)' : '' }));
+    }
+    if (neblina) {
+      for (i = 0; i < 3; i++) raiz.appendChild(svg('line', { x1: 14, y1: 50 + i * 5, x2: 50, y2: 50 + i * 5, stroke: '#aab6c7', 'stroke-width': 3, 'stroke-linecap': 'round' }));
+    }
+    if (chuva) {
+      for (i = 0; i < 3; i++) raiz.appendChild(svg('line', { x1: 24 + i * 9, y1: 50, x2: 21 + i * 9, y2: 58, stroke: '#4fa8ff', 'stroke-width': 3, 'stroke-linecap': 'round' }));
+    }
+    if (neve) {
+      for (i = 0; i < 3; i++) raiz.appendChild(svg('circle', { cx: 23 + i * 9, cy: 54, r: 2.5, fill: '#ffffff' }));
+    }
+    if (raio) {
+      raiz.appendChild(svg('path', { d: 'M34 42l-8 13h6l-3 9 11-15h-6l4-7z', fill: '#ffd23f' }));
+    }
+    return raiz;
+  }
+
+  function dado(rotulo, valor) {
+    var c = el('div', 'cl-dado');
+    c.appendChild(el('span', 'cl-dado-rotulo', rotulo));
+    c.appendChild(el('span', 'cl-dado-valor', valor));
+    return c;
+  }
+
+  function quadroClima(slot, grande) {
+    var caixa = el('div', 'nt-caixa nt-clima' + (grande ? ' cl-grande' : ''));
     var d = slot.dados;
     caixa.appendChild(el('h2', 'nt-tema', 'Clima · ' + (d ? d.cidade : slot.cidade)));
     if (!d) {
       caixa.appendChild(el('div', 'nt-vazio', slot.falhou ? 'Clima indisponível (confira o nome da cidade).' : 'Carregando…'));
       return caixa;
     }
-    var agora = el('div', 'nt-agora');
-    agora.appendChild(el('span', 'nt-temp', graus(d.agora.temp)));
-    var info = el('span', 'nt-agora-info');
-    info.appendChild(el('span', 'nt-condicao', d.agora.texto));
-    var detalhes = [];
-    if (d.agora.sensacao !== null) detalhes.push('Sensação ' + graus(d.agora.sensacao));
-    if (d.agora.umidade !== null) detalhes.push('Umidade ' + d.agora.umidade + '%');
-    if (d.agora.vento !== null) detalhes.push('Vento ' + d.agora.vento + ' km/h');
-    info.appendChild(el('span', 'nt-detalhes', detalhes.join(' · ')));
-    agora.appendChild(info);
-    caixa.appendChild(agora);
-    var lista = el('ul', 'nt-lista');
+    var a = d.agora;
+    var topo = el('div', 'cl-atual');
+    var esq = el('div', 'cl-atual-esq');
+    esq.appendChild(el('div', 'cl-rotulo', 'Clima atual · ' + hora(d.atualizadoEm)));
+    var linha = el('div', 'cl-linha');
+    linha.appendChild(icone(a.codigo, a.noite));
+    var temp = el('span', 'cl-temp', a.temp === null ? '--' : String(a.temp));
+    temp.appendChild(el('span', 'cl-grau', '°C'));
+    linha.appendChild(temp);
+    esq.appendChild(linha);
+    esq.appendChild(el('div', 'cl-condicao', a.texto));
+    topo.appendChild(esq);
+    var dados = el('div', 'cl-dados');
+    dados.appendChild(dado('Vento', a.vento === null ? '--' : a.vento + ' km/h'));
+    dados.appendChild(dado('Umidade', a.umidade === null ? '--' : a.umidade + '%'));
+    dados.appendChild(dado('Sensação', graus(a.sensacao)));
+    dados.appendChild(dado('Visibilidade', a.visibilidadeKm === null || a.visibilidadeKm === undefined ? '--' : a.visibilidadeKm + ' km'));
+    dados.appendChild(dado('Índice UV', a.uv === null || a.uv === undefined ? '--' : String(a.uv)));
+    dados.appendChild(dado('Pressão', a.pressao === null || a.pressao === undefined ? '--' : a.pressao + ' mb'));
+    dados.appendChild(dado('Ponto de orvalho', graus(a.orvalho)));
+    topo.appendChild(dados);
+    caixa.appendChild(topo);
+
+    var dias = el('div', 'cl-dias');
     for (var i = 0; i < d.dias.length; i++) {
       var dia = d.dias[i];
-      var li = el('li', 'nt-item nt-dia');
-      li.appendChild(el('span', 'nt-dia-nome', i === 0 ? 'Hoje' : diaCurto(dia.data)));
-      li.appendChild(el('span', 'nt-dia-texto', dia.texto));
-      li.appendChild(el('span', 'nt-dia-temp', graus(dia.min) + ' / ' + graus(dia.max)));
-      li.appendChild(el('span', 'nt-dia-chuva', dia.chuva === null ? '' : 'chuva ' + dia.chuva + '%'));
-      lista.appendChild(li);
+      var ehHoje = dia.data === d.hoje;
+      var cartao = el('div', 'cl-dia' + (ehHoje ? ' cl-hoje' : ''));
+      var nome = ehHoje ? 'Hoje' : i === 0 ? 'Ontem' : diaCurto(dia.data);
+      cartao.appendChild(el('div', 'cl-dia-nome', nome));
+      cartao.appendChild(icone(dia.codigo, false));
+      var tt = el('div', 'cl-dia-temp');
+      tt.appendChild(el('span', 'cl-max', graus(dia.max)));
+      tt.appendChild(el('span', 'cl-min', graus(dia.min)));
+      cartao.appendChild(tt);
+      if (dia.chuva !== null && dia.chuva !== undefined) cartao.appendChild(el('div', 'cl-dia-chuva', 'chuva ' + dia.chuva + '%'));
+      dias.appendChild(cartao);
     }
-    caixa.appendChild(lista);
+    caixa.appendChild(dias);
+
+    if (grande && d.horas && d.horas.length) {
+      var horas = el('div', 'cl-horas');
+      horas.appendChild(el('div', 'cl-horas-titulo', 'Por hora'));
+      var faixa = el('div', 'cl-faixa');
+      for (var k = 0; k < d.horas.length; k++) {
+        var hh = d.horas[k];
+        var c = el('div', 'cl-hora');
+        c.appendChild(el('div', 'cl-hora-nome', k === 0 ? 'Agora' : hh.hora + ':00'));
+        c.appendChild(icone(hh.codigo, hh.noite));
+        c.appendChild(el('div', 'cl-hora-temp', graus(hh.temp)));
+        if (hh.chuva !== null && hh.chuva !== undefined) c.appendChild(el('div', 'cl-hora-chuva', hh.chuva + '%'));
+        faixa.appendChild(c);
+      }
+      horas.appendChild(faixa);
+      caixa.appendChild(horas);
+    }
     return caixa;
   }
 
@@ -139,7 +235,7 @@
       var quadro = el('section', 'nt-quadro nt-q' + (i + 1));
       if (slots[i].tipo === 'clima') {
         temClima = true;
-        quadro.appendChild(quadroClima(slots[i]));
+        quadro.appendChild(quadroClima(slots[i], n <= 2));
       } else {
         temNoticia = true;
         quadro.appendChild(quadroNoticias(slots[i], quantas));
@@ -181,39 +277,39 @@
     }
   }
 
-  function carregar() {
-    atrasado = false;
+  function carregarNoticias() {
     var consulta = '';
     var indices = [];
-    var i;
-    for (i = 0; i < slots.length; i++) {
+    for (var i = 0; i < slots.length; i++) {
       if (slots[i].tipo !== 'noticia') continue;
       consulta += (consulta ? '&' : '') + 't=' + encodeURIComponent(slots[i].tema);
       indices.push(i);
     }
-    if (indices.length) {
-      pedir('/api/noticias?' + consulta, function (dados) {
-        for (var k = 0; k < indices.length; k++) {
-          var s = slots[indices[k]];
-          var achado = null;
-          if (dados) {
-            for (var m = 0; m < dados.temas.length; m++) {
-              if (dados.temas[m].tema.toLowerCase() === s.tema.toLowerCase()) achado = dados.temas[m];
-            }
-          }
-          if (achado) {
-            s.dados = achado;
-            s.falhou = false;
-          } else if (!s.dados) {
-            s.falhou = true;
+    if (!indices.length) return;
+    pedir('/api/noticias?' + consulta, function (dados) {
+      for (var k = 0; k < indices.length; k++) {
+        var s = slots[indices[k]];
+        var achado = null;
+        if (dados) {
+          for (var m = 0; m < dados.temas.length; m++) {
+            if (dados.temas[m].tema.toLowerCase() === s.tema.toLowerCase()) achado = dados.temas[m];
           }
         }
-        marcar(dados);
-        desenhar();
-        if (!dados) setTimeout(carregar, 60000);
-      });
-    }
-    for (i = 0; i < slots.length; i++) {
+        if (achado) {
+          s.dados = achado;
+          s.falhou = false;
+        } else if (!s.dados) {
+          s.falhou = true;
+        }
+      }
+      marcar(dados);
+      desenhar();
+      if (!dados) setTimeout(carregarNoticias, 60000);
+    });
+  }
+
+  function carregarClima() {
+    for (var i = 0; i < slots.length; i++) {
       (function (s) {
         if (s.tipo !== 'clima') return;
         pedir('/api/clima?c=' + encodeURIComponent(s.cidade), function (dados) {
@@ -225,7 +321,7 @@
           }
           marcar(dados);
           desenhar();
-          if (!dados) setTimeout(carregar, 60000);
+          if (!dados) setTimeout(carregarClima, 60000);
         });
       })(slots[i]);
     }
@@ -237,7 +333,10 @@
     document.getElementById('rodape').appendChild(el('span', 'nt-aviso', 'Nenhum interesse informado. Use o painel para escolher.'));
   } else {
     desenhar();
-    carregar();
-    setInterval(carregar, ATUALIZAR_MS);
+    carregarNoticias();
+    carregarClima();
+    setInterval(carregarNoticias, ATUALIZAR_MS);
+    setInterval(carregarClima, CLIMA_MS);
+    setInterval(desenhar, 60000); // mantém "há X min" e o relógio em dia
   }
 })();

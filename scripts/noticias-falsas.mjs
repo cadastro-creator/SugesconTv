@@ -19,8 +19,9 @@ export function buscarNoticiasFalso(falhar = false) {
   };
 }
 
-// Respostas simuladas do Open-Meteo (geocodificação e previsão).
-export function buscarClimaFalso(falhar = false) {
+// Respostas simuladas do Open-Meteo (geocodificação e previsão), com datas relativas a "agora" (fuso -03:00).
+const iso = (ms) => new Date(ms - 3 * 3600000).toISOString();
+export function buscarClimaFalso(falhar = false, agora = Date.now) {
   return async (url) => {
     if (falhar) throw new Error('rede');
     if (url.includes('geocoding-api.open-meteo.com')) {
@@ -28,15 +29,42 @@ export function buscarClimaFalso(falhar = false) {
       if (/^inexistente/i.test(nome)) return new Response(JSON.stringify({ generationtime_ms: 0.1 }), { status: 200 });
       return new Response(JSON.stringify({ results: [{ name: nome, admin1: 'Paraná', latitude: -25.43, longitude: -49.27 }] }), { status: 200 });
     }
+    const hoje = iso(agora()).slice(0, 10);
+    const dia0 = Date.parse(hoje + 'T12:00:00Z');
+    if (url.includes('daily=')) {
+      return new Response(
+        JSON.stringify({
+          utc_offset_seconds: -10800,
+          daily: {
+            time: [-1, 0, 1, 2, 3, 4, 5].map((k) => iso(dia0 + k * 86400000 + 3 * 3600000).slice(0, 10)),
+            weather_code: [53, 2, 63, 95, 0, 3, 51],
+            temperature_2m_max: [20.2, 26.4, 24.1, 22.8, 27.9, 25, 24],
+            temperature_2m_min: [15.1, 16.2, 15.8, 16.9, 15.1, 14, 14.4],
+            precipitation_probability_max: [77, 20, 80, 90, 5, 10, 22]
+          }
+        }),
+        { status: 200 }
+      );
+    }
+    const inicio = Date.parse(hoje + 'T03:00:00Z'); // 00:00 locais
+    const horas = Array.from({ length: 48 }, (_, k) => inicio + k * 3600000);
+    const por = (f) => horas.map((_, k) => f(k % 24, k));
     return new Response(
       JSON.stringify({
-        current: { temperature_2m: 22.6, apparent_temperature: 23.4, relative_humidity_2m: 68, weather_code: 2, wind_speed_10m: 11.2 },
-        daily: {
-          time: ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03'],
-          weather_code: [2, 63, 95, 0],
-          temperature_2m_max: [26.4, 24.1, 22.8, 27.9],
-          temperature_2m_min: [16.2, 15.8, 16.9, 15.1],
-          precipitation_probability_max: [20, 80, 90, 5]
+        utc_offset_seconds: -10800,
+        hourly: {
+          time: horas.map((ms) => iso(ms).slice(0, 13) + ':00'),
+          temperature_2m: por((h) => 18 + Math.sin(((h - 9) / 24) * 2 * Math.PI) * 6),
+          apparent_temperature: por((h) => 19 + Math.sin(((h - 9) / 24) * 2 * Math.PI) * 6),
+          relative_humidity_2m: por(() => 68),
+          weather_code: por((h) => (h < 6 || h >= 19 ? 3 : h < 12 ? 2 : 95)),
+          is_day: por((h) => (h >= 6 && h < 19 ? 1 : 0)),
+          pressure_msl: por(() => 1015.4),
+          wind_speed_10m: por(() => 11.2),
+          dew_point_2m: por(() => 14.6),
+          visibility: por(() => 10000),
+          uv_index: por((h) => (h > 8 && h < 17 ? 8.4 : 0)),
+          precipitation_probability: por((h) => (h >= 12 && h < 19 ? 80 : 10))
         }
       }),
       { status: 200 }

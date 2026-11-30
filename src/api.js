@@ -259,7 +259,7 @@ export async function tratar(req, env, opcoes = {}) {
     return resp;
   }
 
-  // Clima de uma cidade (público; guardado por 30 min no cache do Cloudflare).
+  // Clima de uma cidade (público; guardado por 5 min no cache do Cloudflare: tempo quase real).
   if (caminho === '/api/clima') {
     if (metodo !== 'GET') return falha(405, 'Método não permitido.');
     const cidade = lerCidade(url.searchParams.get('c'));
@@ -285,7 +285,7 @@ export async function tratar(req, env, opcoes = {}) {
       if (!dados) return falha(502, 'Clima indisponível no momento.' + (motivo ? ' (' + motivo + ')' : ''));
       dados.atrasado = true;
     }
-    const resp = json(dados, 200, { 'Cache-Control': dados.atrasado ? 'no-store' : 'public, max-age=1800' });
+    const resp = json(dados, 200, { 'Cache-Control': dados.atrasado ? 'no-store' : 'public, max-age=300' });
     if (cache && !dados.atrasado) await cache.put(chaveCache, resp.clone());
     return resp;
   }
