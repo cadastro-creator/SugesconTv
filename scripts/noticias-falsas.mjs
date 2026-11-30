@@ -40,7 +40,9 @@ export function buscarClimaFalso(falhar = false, agora = Date.now) {
             weather_code: [53, 2, 63, 95, 0, 3, 51],
             temperature_2m_max: [20.2, 26.4, 24.1, 22.8, 27.9, 25, 24],
             temperature_2m_min: [15.1, 16.2, 15.8, 16.9, 15.1, 14, 14.4],
-            precipitation_probability_max: [77, 20, 80, 90, 5, 10, 22]
+            precipitation_probability_max: [77, 20, 80, 90, 5, 10, 22],
+            sunrise: [-1, 0, 1, 2, 3, 4, 5].map((k) => iso(dia0 + k * 86400000 + 3 * 3600000).slice(0, 10) + 'T05:27'),
+            sunset: [-1, 0, 1, 2, 3, 4, 5].map((k) => iso(dia0 + k * 86400000 + 3 * 3600000).slice(0, 10) + 'T18:44')
           }
         }),
         { status: 200 }

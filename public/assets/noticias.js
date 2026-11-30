@@ -155,6 +155,84 @@
     return c;
   }
 
+  // Por hora: horário, ícone e temperatura; curva do calor; chance de chuva em cada horário.
+  function graficoHoras(d, quantas) {
+    var horas = d.horas.slice(0, quantas);
+    var bloco = el('div', 'cl-horas');
+    var titulo = el('div', 'cl-horas-titulo');
+    titulo.appendChild(el('span', '', 'Por hora'));
+    if (d.sol && d.sol.nascer && d.sol.por) {
+      titulo.appendChild(el('span', 'cl-sol', 'Nascer do sol ' + d.sol.nascer + ' · Pôr do sol ' + d.sol.por));
+    }
+    bloco.appendChild(titulo);
+
+    var topo = el('div', 'cl-faixa');
+    var min = Infinity;
+    var max = -Infinity;
+    var k;
+    for (k = 0; k < horas.length; k++) {
+      var hh = horas[k];
+      var c = el('div', 'cl-hora');
+      c.appendChild(el('div', 'cl-hora-nome', k === 0 ? 'Agora' : hh.hora + ':00'));
+      c.appendChild(icone(hh.codigo, hh.noite));
+      c.appendChild(el('div', 'cl-hora-temp', graus(hh.temp)));
+      topo.appendChild(c);
+      if (hh.temp !== null) {
+        if (hh.temp < min) min = hh.temp;
+        if (hh.temp > max) max = hh.temp;
+      }
+    }
+    bloco.appendChild(topo);
+
+    // Curva da temperatura (estica para ocupar a altura que sobrar).
+    var area = el('div', 'cl-curva');
+    var L = 1000;
+    var A = 300;
+    var faixa = max - min || 1;
+    var linha = '';
+    for (k = 0; k < horas.length; k++) {
+      var t = horas[k].temp === null ? min : horas[k].temp;
+      var x = ((k + 0.5) / horas.length) * L;
+      var y = A - 30 - ((t - min) / faixa) * (A - 60);
+      linha += (k ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    var primeiroX = ((0.5 / horas.length) * L).toFixed(1);
+    var ultimoX = (((horas.length - 0.5) / horas.length) * L).toFixed(1);
+    var raiz = svg('svg', { viewBox: '0 0 ' + L + ' ' + A, preserveAspectRatio: 'none' });
+    var defs = svg('defs', {});
+    var grad = svg('linearGradient', { id: 'cl-calor', x1: '0', y1: '0', x2: '0', y2: '1' });
+    grad.appendChild(svg('stop', { offset: '0', 'stop-color': '#ff8a5c', 'stop-opacity': '0.6' }));
+    grad.appendChild(svg('stop', { offset: '1', 'stop-color': '#4f9cff', 'stop-opacity': '0.08' }));
+    defs.appendChild(grad);
+    raiz.appendChild(defs);
+    for (k = 1; k < horas.length; k++) {
+      var gx = ((k / horas.length) * L).toFixed(1);
+      raiz.appendChild(svg('line', { x1: gx, y1: 0, x2: gx, y2: A, stroke: '#1c2633', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }));
+    }
+    raiz.appendChild(svg('path', { d: linha + 'L' + ultimoX + ' ' + A + 'L' + primeiroX + ' ' + A + 'Z', fill: 'url(#cl-calor)' }));
+    raiz.appendChild(svg('path', { d: linha, fill: 'none', stroke: '#ffb07c', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }));
+    area.appendChild(raiz);
+    area.appendChild(el('div', 'cl-curva-max', 'máx ' + graus(max === -Infinity ? null : max)));
+    area.appendChild(el('div', 'cl-curva-min', 'mín ' + graus(min === Infinity ? null : min)));
+    bloco.appendChild(area);
+
+    // Chance de chuva por horário: quanto mais forte o azul, maior a chance.
+    var chuva = el('div', 'cl-chuvas');
+    for (k = 0; k < horas.length; k++) {
+      var p = horas[k].chuva;
+      var pil = el('div', 'cl-chuva', p === null || p === undefined ? '--' : p + '%');
+      if (p !== null && p !== undefined) {
+        pil.style.backgroundColor = 'rgba(79,168,255,' + (0.12 + (0.7 * p) / 100).toFixed(2) + ')';
+        if (p >= 60) pil.className += ' cl-chuva-forte';
+      }
+      chuva.appendChild(pil);
+    }
+    var rot = el('div', 'cl-chuvas-titulo', 'Chance de chuva');
+    bloco.appendChild(rot);
+    bloco.appendChild(chuva);
+    return bloco;
+  }
+
   function quadroClima(slot, grande) {
     var caixa = el('div', 'nt-caixa nt-clima' + (grande ? ' cl-grande' : ''));
     var d = slot.dados;
@@ -203,22 +281,8 @@
     }
     caixa.appendChild(dias);
 
-    if (grande && d.horas && d.horas.length) {
-      var horas = el('div', 'cl-horas');
-      horas.appendChild(el('div', 'cl-horas-titulo', 'Por hora'));
-      var faixa = el('div', 'cl-faixa');
-      for (var k = 0; k < d.horas.length; k++) {
-        var hh = d.horas[k];
-        var c = el('div', 'cl-hora');
-        c.appendChild(el('div', 'cl-hora-nome', k === 0 ? 'Agora' : hh.hora + ':00'));
-        c.appendChild(icone(hh.codigo, hh.noite));
-        c.appendChild(el('div', 'cl-hora-temp', graus(hh.temp)));
-        if (hh.chuva !== null && hh.chuva !== undefined) c.appendChild(el('div', 'cl-hora-chuva', hh.chuva + '%'));
-        faixa.appendChild(c);
-      }
-      horas.appendChild(faixa);
-      caixa.appendChild(horas);
-    }
+    var emPe = window.innerHeight > window.innerWidth;
+    if (d.horas && d.horas.length) caixa.appendChild(graficoHoras(d, grande && !emPe ? 12 : grande ? 8 : 6));
     return caixa;
   }
 
@@ -312,7 +376,7 @@
     for (var i = 0; i < slots.length; i++) {
       (function (s) {
         if (s.tipo !== 'clima') return;
-        pedir('/api/clima?c=' + encodeURIComponent(s.cidade), function (dados) {
+        pedir('/api/clima?v=2&c=' + encodeURIComponent(s.cidade), function (dados) {
           if (dados) {
             s.dados = dados;
             s.falhou = false;
