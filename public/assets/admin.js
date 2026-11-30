@@ -415,6 +415,53 @@ function encurtar(url) {
   }
 }
 
+// Interesses (temas) de uma página de notícias deste site: [] se a página não for de notícias.
+function temasDaPagina(url) {
+  try {
+    const u = new URL(url);
+    return u.pathname === '/noticias' ? u.searchParams.getAll('t') : null;
+  } catch {
+    return null;
+  }
+}
+
+// Um editor de interesses por página de notícias: muda os temas sem precisar remover e criar de novo.
+function editoresNoticias(item, i) {
+  const editores = [];
+  item.paginas.forEach((pg, j) => {
+    const temas = temasDaPagina(pg.url);
+    if (!temas) return;
+    const campos = [0, 1, 2, 3].map((k) =>
+      h('input', { class: 'temaEditar', type: 'text', maxLength: 60, value: temas[k] || '', placeholder: `Interesse ${k + 1}${k ? ' (opcional)' : ''}`, 'aria-label': `Interesse ${k + 1} da página ${j + 1}` })
+    );
+    const msg = h('p', { class: 'msg', role: 'alert' });
+    editores.push(
+      h(
+        'form',
+        {
+          class: 'noticias-livre editar-noticias',
+          onsubmit: (e) => {
+            e.preventDefault();
+            const caminho = modeloNoticias(campos.map((c) => c.value));
+            if (!caminho) return mensagem(msg, 'Digite ao menos um interesse.');
+            const novos = new URLSearchParams(caminho.split('?')[1]).getAll('t');
+            if (item.nome.startsWith('Notícias: ')) item.nome = ('Notícias: ' + novos.join(', ')).slice(0, 80);
+            pg.url = new URL(pg.url).origin + caminho;
+            alterado();
+            desenharItens();
+            atualizarPrevia();
+          }
+        },
+        h('span', { class: 'noticias-titulo' }, `Interesses da página ${j + 1} (até 4 quadrantes):`),
+        h('div', { class: 'em-linha' }, campos[0], campos[1]),
+        h('div', { class: 'em-linha' }, campos[2], campos[3], h('button', { class: 'botao pequeno', type: 'submit' }, 'Salvar interesses')),
+        msg
+      )
+    );
+  });
+  return editores;
+}
+
 function desenharItens() {
   const lista = $('itens');
   lista.replaceChildren();
@@ -569,6 +616,7 @@ function desenharItens() {
             )
           )
         ),
+        ...editoresNoticias(item, i),
         h(
           'form',
           {

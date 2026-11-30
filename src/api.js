@@ -239,6 +239,7 @@ export async function tratar(req, env, opcoes = {}) {
       if (guardada) return guardada;
     }
     let dados;
+    let motivo = '';
     try {
       dados = await obterNoticias(temas, opcoes.buscar);
       // Cópia de segurança no máximo a cada 60 min (poupa gravações do plano gratuito).
@@ -246,9 +247,10 @@ export async function tratar(req, env, opcoes = {}) {
       if (!anterior || Date.now() - Date.parse(anterior.atualizadoEm) > 60 * 60000) {
         await kv.put(chaveKv, JSON.stringify(dados));
       }
-    } catch {
+    } catch (e) {
+      motivo = e && e.message ? e.message : '';
       dados = await kv.get(chaveKv, 'json');
-      if (!dados) return falha(502, 'Notícias indisponíveis no momento. Tentando de novo em instantes.');
+      if (!dados) return falha(502, 'Notícias indisponíveis no momento. Tentando de novo em instantes.' + (motivo ? ' (' + motivo + ')' : ''));
       dados.atrasado = true;
     }
     const resp = json(dados, 200, { 'Cache-Control': dados.atrasado ? 'no-store' : 'public, max-age=900' });

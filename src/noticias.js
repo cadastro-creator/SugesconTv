@@ -45,7 +45,7 @@ export function lerRss(xml) {
   const itens = [];
   for (const bloco of String(xml || '').match(/<item>[\s\S]*?<\/item>/g) || []) {
     let titulo = conteudo(bloco, 'title');
-    let fonte = conteudo(bloco, 'source');
+    let fonte = conteudo(bloco, 'source') || conteudo(bloco, 'News:Source');
     if (!titulo) continue;
     if (fonte && titulo.endsWith(' - ' + fonte)) {
       titulo = titulo.slice(0, -(fonte.length + 3));
@@ -66,34 +66,51 @@ export function lerRss(xml) {
   return itens.slice(0, MAX_ITENS);
 }
 
-async function manchetes(tema, buscar) {
-  const consulta = encodeURIComponent(tema + ' when:7d');
-  const url = `https://news.google.com/rss/search?q=${consulta}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+async function baixar(url, buscar) {
   const controle = new AbortController();
   const relogio = setTimeout(() => controle.abort(), 8000);
   try {
-    const r = await buscar(url, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml, text/xml' }, signal: controle.signal });
+    const r = await buscar(url, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml, text/xml, */*' }, signal: controle.signal });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    return lerRss(await r.text());
+    const itens = lerRss(await r.text());
+    if (!itens.length) throw new Error('sem manchetes');
+    return itens;
   } finally {
     clearTimeout(relogio);
   }
 }
 
+// Google Notícias primeiro; se ele recusar o servidor, usa o Bing Notícias como reserva.
+async function manchetes(tema, buscar) {
+  const google = `https://news.google.com/rss/search?q=${encodeURIComponent(tema + ' when:7d')}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+  const bing = `https://www.bing.com/news/search?q=${encodeURIComponent(tema)}&format=rss&setlang=pt-BR&cc=BR&mkt=pt-BR`;
+  const motivos = [];
+  for (const [nome, url] of [['Google', google], ['Bing', bing]]) {
+    try {
+      return await baixar(url, buscar);
+    } catch (e) {
+      motivos.push(nome + ': ' + (e && e.message ? e.message : 'falhou'));
+    }
+  }
+  throw new Error(motivos.join('; '));
+}
+
 // Falha só se nenhum tema puder ser lido; um tema com problema aparece vazio.
 export async function obterNoticias(temas, buscar = fetch) {
   let algum = false;
+  const motivos = [];
   const resultado = await Promise.all(
     temas.map(async (tema) => {
       try {
         const itens = await manchetes(tema, buscar);
         algum = true;
         return { tema, itens };
-      } catch {
+      } catch (e) {
+        motivos.push(e.message);
         return { tema, itens: [] };
       }
     })
   );
-  if (!algum) throw new Error('sem notícias');
+  if (!algum) throw new Error(motivos[0] || 'sem notícias');
   return { atualizadoEm: new Date().toISOString(), temas: resultado };
 }

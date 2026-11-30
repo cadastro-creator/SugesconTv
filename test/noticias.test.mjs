@@ -34,6 +34,20 @@ test('notícias: um tema com problema aparece vazio; sem nenhum tema lido, falha
   await assert.rejects(obterNoticias(['varejo'], buscarNoticiasFalso(true)));
 });
 
+test('notícias: se o Google recusar, usa o Bing', async () => {
+  const bing = '<rss><channel><item><title>Obra com cabos de cobre</title><pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate><News:Source>Jornal X</News:Source></item></channel></rss>';
+  const urls = [];
+  const buscar = async (url) => {
+    urls.push(new URL(url).hostname);
+    return url.includes('news.google.com') ? new Response('bloqueado', { status: 429 }) : new Response(bing, { status: 200 });
+  };
+  const r = await obterNoticias(['cobre'], buscar);
+  assert.deepEqual(urls, ['news.google.com', 'www.bing.com']);
+  assert.deepEqual(r.temas[0].itens.map((i) => [i.titulo, i.fonte]), [['Obra com cabos de cobre', 'Jornal X']]);
+  const ambos = async () => new Response('x', { status: 503 });
+  await assert.rejects(obterNoticias(['cobre'], ambos), /Google: HTTP 503; Bing: HTTP 503/);
+});
+
 test('notícias: modelo do painel monta o endereço com até 4 temas', () => {
   assert.equal(modeloNoticias(['varejo', 'materiais elétricos']), '/noticias?t=varejo&t=materiais%20el%C3%A9tricos');
   assert.equal(modeloNoticias(['a', 'b', 'c', 'd', 'e']), '/noticias?t=a&t=b&t=c&t=d');
