@@ -196,3 +196,7 @@ html.nt, body.nt {
   .cl-grande .cl-dia-chuva, .cl-grande .cl-chuva, .cl-grande .cl-chuvas-titulo, .cl-grande .cl-curva-max, .cl-grande .cl-curva-min { font-size: 2.2vw; }
   .cl-grande .cl-horas-titulo { font-size: 2.8vw; }
 }
+
+/* Rótulo "Medido às … · estação (km)" pode ser longo: quebra em vez de alargar a coluna. */
+.cl-atual-esq { max-width: 45%; }
+.cl-rotulo { line-height: 1.25; }

@@ -72,7 +72,7 @@ test('API /api/noticias: pública, valida os temas e usa a última cópia boa se
   assert.equal((await tratar(new Request('https://painel.exemplo.com/api/noticias?t=a', { method: 'POST' }), env, {})).status, 405);
 });
 
-import { lerCidade, obterClima, textoTempo } from '../src/clima.js';
+import { lerCidade, obterClima, textoTempo, codigoMetar, umidadeRelativa } from '../src/clima.js';
 import { buscarClimaFalso } from '../scripts/noticias-falsas.mjs';
 
 test('clima: previsão lida com agora, dias (com ontem) e horas', async () => {
@@ -100,6 +100,52 @@ test('clima: previsão lida com agora, dias (com ontem) e horas', async () => {
   assert.equal(lerCidade('  São   Paulo<x> '), 'São Paulo x');
   await assert.rejects(obterClima('Inexistente', buscarClimaFalso()), /cidade não encontrada/);
   await assert.rejects(obterClima('Curitiba', buscarClimaFalso(true)));
+});
+
+test('clima: o "agora" usa a medição da estação de aeroporto mais próxima (METAR)', async () => {
+  const quando = Date.parse('2026-11-30T18:27:00Z'); // 15:27 em Brasília
+  const metar = (ms) => [
+    { icaoId: 'SBXX', name: 'Longe Arpt, PR, BR', lat: -26.4, lon: -49.27, temp: 10, dewp: 5, obsTime: (ms - 1800000) / 1000 }, // ~108 km: ignorada
+    { icaoId: 'SBVV', name: 'Velha Arpt, PR, BR', lat: -25.44, lon: -49.28, temp: 12, dewp: 5, obsTime: (ms - 5 * 3600000) / 1000 }, // 5 h atrás: ignorada
+    { icaoId: 'SBBI', name: 'Curitiba/Bacacheri Arpt, PR, BR', lat: -25.40, lon: -49.23, temp: 24, dewp: 21, wspd: 15, altim: 1016, visib: 5.59, wxString: '+RA', obsTime: (ms - 1620000) / 1000 }
+  ];
+  const r = await obterClima('Curitiba', buscarClimaFalso(false, () => quando, metar), quando);
+  assert.equal(r.agora.fonte, 'estacao');
+  assert.equal(r.agora.estacao, 'Curitiba/Bacacheri');
+  assert.equal(r.agora.temp, 24);
+  assert.equal(r.agora.umidade, 83);
+  assert.equal(r.agora.orvalho, 21);
+  assert.equal(r.agora.vento, 28, 'nós convertidos para km/h');
+  assert.equal(r.agora.pressao, 1016);
+  assert.equal(r.agora.visibilidadeKm, 9);
+  assert.equal(r.agora.texto, 'Chuva forte');
+  assert.equal(r.agora.medidoEm, '2026-11-30T18:00:00.000Z');
+  assert.ok(r.agora.distanciaKm <= 10);
+  assert.equal(r.horas[0].temp, 24, 'o "Agora" do gráfico segue a medição');
+  assert.equal(r.horas[0].codigo, 65);
+  // Sem estação por perto (ou com o METAR fora do ar): continua com a previsão.
+  const sem = await obterClima('Curitiba', buscarClimaFalso(false, () => quando, []), quando);
+  assert.equal(sem.agora.fonte, 'previsao');
+  const caiu = async (url) => (url.includes('aviationweather') ? new Response('x', { status: 500 }) : buscarClimaFalso(false, () => quando)(url));
+  assert.equal((await obterClima('Curitiba', caiu, quando)).agora.fonte, 'previsao');
+});
+
+test('clima: tempo presente do METAR vira o código do ícone', () => {
+  assert.equal(codigoMetar('-RA'), 61);
+  assert.equal(codigoMetar('RA'), 63);
+  assert.equal(codigoMetar('+RA'), 65);
+  assert.equal(codigoMetar('-SHRA'), 80);
+  assert.equal(codigoMetar('+SHRA'), 82);
+  assert.equal(codigoMetar('TSRA'), 95);
+  assert.equal(codigoMetar('+TSRA'), 96);
+  assert.equal(codigoMetar('-DZ'), 51);
+  assert.equal(codigoMetar('BR'), 45);
+  assert.equal(codigoMetar('VCSH'), 80);
+  assert.equal(codigoMetar('', [{ cover: 'FEW' }, { cover: 'BKN' }]), 3);
+  assert.equal(codigoMetar('', [{ cover: 'SCT' }]), 2);
+  assert.equal(codigoMetar('', []), 0);
+  assert.equal(umidadeRelativa(24, 21), 83);
+  assert.equal(umidadeRelativa(20, 20), 100);
 });
 
 test('API /api/clima: pública, valida a cidade e usa a última cópia boa se a fonte cair', async () => {

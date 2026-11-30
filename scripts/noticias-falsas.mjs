@@ -21,9 +21,13 @@ export function buscarNoticiasFalso(falhar = false) {
 
 // Respostas simuladas do Open-Meteo (geocodificação e previsão), com datas relativas a "agora" (fuso -03:00).
 const iso = (ms) => new Date(ms - 3 * 3600000).toISOString();
-export function buscarClimaFalso(falhar = false, agora = Date.now) {
+export function buscarClimaFalso(falhar = false, agora = Date.now, metar = []) {
   return async (url) => {
     if (falhar) throw new Error('rede');
+    if (url.includes('aviationweather.gov')) {
+      const lista = typeof metar === 'function' ? metar(agora()) : metar;
+      return new Response(JSON.stringify(lista), { status: 200 });
+    }
     if (url.includes('geocoding-api.open-meteo.com')) {
       const nome = decodeURIComponent(new URL(url).searchParams.get('name'));
       if (/^inexistente/i.test(nome)) return new Response(JSON.stringify({ generationtime_ms: 0.1 }), { status: 200 });
