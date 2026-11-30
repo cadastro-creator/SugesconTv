@@ -5,13 +5,14 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { criarServidor } from './servidor-local.mjs';
 import { buscarFalso } from './cotacoes-falsas.mjs';
+import { buscarNoticiasFalso } from './noticias-falsas.mjs';
 
 const SENHA = 'senha-e2e';
-const servidor = criarServidor({ senha: SENHA, buscar: buscarFalso() });
+const servidor = criarServidor({ senha: SENHA, buscar: (url, op) => (String(url).includes('news.google.com') ? buscarNoticiasFalso()(url, op) : buscarFalso()(url, op)) });
 await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
 const BASE = `http://localhost:${servidor.address().port}`;
 
-const navegador = await chromium.launch();
+const navegador = await chromium.launch(process.env.NAVEGADOR ? { executablePath: process.env.NAVEGADOR } : {});
 const contexto = await navegador.newContext({ viewport: { width: 1400, height: 900 } });
 const problemas = [];
 
@@ -355,6 +356,19 @@ try {
   assert.match(textoCot, /R\$ 81\.240 \/t/);
   if (process.env.CAPTURAS) await cot.screenshot({ path: process.env.CAPTURAS + '/cotacoes.png' });
   passo('tela de cotações: cobre e alumínio em US$/t e R$/t');
+
+  const noticias = await contexto.newPage();
+  vigiar(noticias, 'noticias');
+  const respNot = await noticias.goto(`${BASE}/noticias?t=varejo&t=materiais%20el%C3%A9tricos&t=cobre&t=constru%C3%A7%C3%A3o`);
+  assert.match(respNot.headers()['content-security-policy'], /frame-ancestors 'self'/);
+  await noticias.waitForSelector('.nt-quadro:nth-child(4) .nt-item');
+  assert.equal(await noticias.locator('.nt-quadro').count(), 4, 'quatro quadrantes na mesma página');
+  const textoNot = await noticias.locator('#quadros').innerText();
+  assert.match(textoNot, /VAREJO/);
+  assert.match(textoNot, /MATERIAIS EL.TRICOS/);
+  assert.match(textoNot, /Preço do cobre sobe/);
+  if (process.env.CAPTURAS) await noticias.screenshot({ path: process.env.CAPTURAS + '/noticias.png' });
+  passo('tela de notícias: 4 interesses na mesma página');
 
   const diag = await contexto.newPage();
   vigiar(diag, 'diagnostico');

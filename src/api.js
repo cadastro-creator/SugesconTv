@@ -3,6 +3,7 @@
 import { analisarLink, nomeSugerido, validarEndereco } from '../public/assets/links.js';
 import { verificarExibicao } from './verificar.js';
 import { lerLista, obterCotacoes } from './cotacoes.js';
+import { lerTemas, obterNoticias } from './noticias.js';
 import { acordarRobo, chaveFoto, emModoImagem, marcarFotos, tokenFotos } from './fotos.js';
 
 // Última verificação do robô das fotos nesta instância (poupa leituras do KV).
@@ -220,6 +221,37 @@ export async function tratar(req, env, opcoes = {}) {
       dados.atrasado = true;
     }
     const resp = json(dados, 200, { 'Cache-Control': dados.atrasado ? 'no-store' : 'public, max-age=600' });
+    if (cache && !dados.atrasado) await cache.put(chaveCache, resp.clone());
+    return resp;
+  }
+
+  // Notícias por tema (público; guardadas por 15 min no cache do Cloudflare).
+  if (caminho === '/api/noticias') {
+    if (metodo !== 'GET') return falha(405, 'Método não permitido.');
+    const temas = lerTemas(url.searchParams.getAll('t'));
+    if (!temas.length) return falha(400, 'Informe ao menos um tema (t=varejo).');
+    const sufixo = temas.map(encodeURIComponent).join('&t=');
+    const chaveKv = ('noticias:' + temas.join('|').toLowerCase()).slice(0, 500);
+    const cache = typeof caches !== 'undefined' ? caches.default : null;
+    const chaveCache = new Request(url.origin + '/api/noticias?t=' + sufixo);
+    if (cache) {
+      const guardada = await cache.match(chaveCache);
+      if (guardada) return guardada;
+    }
+    let dados;
+    try {
+      dados = await obterNoticias(temas, opcoes.buscar);
+      // Cópia de segurança no máximo a cada 60 min (poupa gravações do plano gratuito).
+      const anterior = await kv.get(chaveKv, 'json');
+      if (!anterior || Date.now() - Date.parse(anterior.atualizadoEm) > 60 * 60000) {
+        await kv.put(chaveKv, JSON.stringify(dados));
+      }
+    } catch {
+      dados = await kv.get(chaveKv, 'json');
+      if (!dados) return falha(502, 'Notícias indisponíveis no momento. Tentando de novo em instantes.');
+      dados.atrasado = true;
+    }
+    const resp = json(dados, 200, { 'Cache-Control': dados.atrasado ? 'no-store' : 'public, max-age=900' });
     if (cache && !dados.atrasado) await cache.put(chaveCache, resp.clone());
     return resp;
   }

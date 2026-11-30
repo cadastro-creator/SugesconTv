@@ -1,5 +1,5 @@
 // Painel de gestão do SugesconTv.
-import { TIPOS, MODELOS, modeloCotacao } from './links.js';
+import { TIPOS, MODELOS, modeloCotacao, modeloNoticias } from './links.js';
 import { qrSvg } from './qr.js';
 
 const $ = (id) => document.getElementById(id);
@@ -754,6 +754,19 @@ $('formCotacao').addEventListener('submit', (e) => {
   $('simboloCotacao').value = '';
   $('nomeCotacao').value = '';
   mensagem($('msgItem'), `✓ ${r.nome} adicionado. Confira na prévia se a cotação aparece.`, 'ok');
+  alterado();
+  selecionar(estado.tela.itens.length - 1, 0);
+});
+
+$('formNoticias').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const caminho = modeloNoticias([...document.querySelectorAll('.temaNoticia')].map((i) => i.value));
+  if (!caminho) return mensagem($('msgItem'), 'Digite ao menos um interesse.');
+  const temas = [...new URLSearchParams(caminho.split('?')[1]).getAll('t')];
+  const nome = 'Notícias: ' + temas.join(', ');
+  estado.tela.itens.push({ id: novoId(), tipo: 'site', nome: nome.slice(0, 80), recarregarMin: 30, pausado: false, paginas: [{ url: location.origin + caminho, segundos: 30 }] });
+  document.querySelectorAll('.temaNoticia').forEach((i) => (i.value = ''));
+  mensagem($('msgItem'), `✓ ${nome} adicionado. Confira na prévia.`, 'ok');
   alterado();
   selecionar(estado.tela.itens.length - 1, 0);
 });
