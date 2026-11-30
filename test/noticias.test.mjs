@@ -93,7 +93,8 @@ test('clima: previsão lida com agora, dias (com ontem) e horas', async () => {
   assert.equal(r.dias[0].data, '2026-11-29', 'primeiro dia é ontem');
   assert.equal(r.dias[1].data, '2026-11-30');
   assert.deepEqual(r.dias[2], { data: '2026-12-01', codigo: 63, texto: 'Chuva', min: 16, max: 24, chuva: 80 });
-  assert.deepEqual(r.horas.map((h) => h.hora), ['12', '14', '16', '18', '20', '22', '00', '02']);
+  assert.deepEqual(r.horas.map((h) => h.hora), ['12', '14', '16', '18', '20', '22', '00', '02', '04', '06', '08', '10']);
+  assert.deepEqual(r.sol, { nascer: '05:27', por: '18:44' });
   assert.equal(r.horas[4].noite, true);
   assert.equal(textoTempo(999), 'Tempo indefinido');
   assert.equal(lerCidade('  São   Paulo<x> '), 'São Paulo x');

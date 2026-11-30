@@ -67,6 +67,17 @@ A TV mostra todas as páginas do item 1, depois todas as do item 2, e assim por 
 - Use os **Modelos prontos** (dólar, euro, Ibovespa, bitcoin, quadro de cotações — widgets do TradingView em pt-BR).
 - **Cobre e alumínio em tonelada:** modelos “Cobre e Alumínio (US$/t e R$/t)”. É uma tela do próprio SugesconTv (`/cotacoes?ativos=cobre,aluminio,dolar`) com os preços de referência dos contratos futuros da COMEX (cobre convertido de libra para tonelada; R$/t pelo dólar do dia), gráfico de 1 mês e variação do dia. Atualiza a cada 10 min.
 
+## Notícias e clima por interesse
+
+Tela própria do SugesconTv (`/noticias`) com **até 4 quadrantes na mesma página**. Cada quadrante é um interesse:
+
+- **Notícias:** digite o assunto (ex.: `varejo`, `materiais elétricos`, `cobre`). Mostra as manchetes dos últimos 7 dias do Google Notícias (se o Google recusar o servidor, usa o Bing Notícias). Atualiza a cada 15 min.
+- **Clima:** digite `clima: sua cidade` (ex.: `clima: Curitiba`). Mostra clima atual (temperatura, vento, umidade, sensação, visibilidade, índice UV, pressão, ponto de orvalho), previsão por dia (de ontem a 5 dias) e, quando o clima ocupa a tela toda ou metade, a faixa “Por hora”. Dados do Open-Meteo (gratuito, sem chave). Atualiza a cada 5 min.
+
+No painel, em **Adicionar dashboard → Notícias e clima por interesse**, preencha de 1 a 4 campos e clique em **Adicionar notícias**. Também há **Modelos prontos** de notícias. Para mudar os interesses depois, use os campos do item e **Salvar interesses** (não precisa remover o item). Exemplo de endereço: `/noticias?t=varejo&t=materiais%20el%C3%A9tricos&t=cobre&t=clima:%20Curitiba`.
+
+Se um quadrante mostrar “indisponível”, a fonte recusou o pedido naquele momento: a tela mantém os últimos dados e tenta de novo sozinha (o erro da API informa o motivo).
+
 ## Modo imagem (fotos) — páginas pesadas sem pesar a TV
 
 Marque **Imagem** nas páginas do editor (ou **Modo imagem em todas as páginas** no item, que marca todas de uma vez; página nova entra marcada se todas as outras já estão). Ao lado aparece o horário da foto que a TV está mostrando, ou “aguardando 1ª foto”. A TV passa a mostrar uma **foto** da página, tirada **a cada 10 minutos** (o robô fica ligado em ciclo por até ~5h40 a cada execução, porque o GitHub pula muitos agendamentos; o espera a página parar de carregar: nada mudando na tela nem na rede por 10 s, até 2 min por página) (segunda a sexta, 7h às 19h, horário de Brasília) por um robô do GitHub (Actions → *Fotos do modo imagem*), em vez de abrir o site ao vivo. Fica levíssimo e funciona em qualquer TV; em troca, não é em tempo real e não tem animação. Os itens sem a marcação continuam ao vivo.
@@ -118,6 +129,6 @@ As páginas ficam **carregadas em segundo plano**: enquanto uma página está na
 ### Para desenvolvedores
 
 - `public/` – site estático (painel `admin.html`, TV `tv.html`, `assets/`), `_headers` (CSP e cabeçalhos de segurança).
-- `functions/api/[[caminho]].js` → `src/api.js` – API (Pages Functions). `src/verificar.js` – checagem de X-Frame-Options/frame-ancestors.
+- `functions/api/[[caminho]].js` → `src/api.js` – API (Pages Functions). `src/noticias.js` e `src/clima.js` – fontes das notícias e do clima. `src/verificar.js` – checagem de X-Frame-Options/frame-ancestors.
 - `android/` – app Java mínimo. `.github/workflows/` – APK e testes.
 - Testes (Node 22): `npm test` (links, API, QR) e `npm run e2e` (Playwright: painel, prévia e TV). Servidor local: `ADMIN_PASSWORD=teste npm run dev`.

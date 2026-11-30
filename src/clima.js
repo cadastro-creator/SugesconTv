@@ -47,7 +47,7 @@ export async function obterClima(cidade, buscar = fetch, agora = Date.now()) {
   if (!local) throw new Error('cidade não encontrada');
   const base = `https://api.open-meteo.com/v1/forecast?latitude=${local.latitude}&longitude=${local.longitude}&timezone=auto`;
   const horaVars = 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,pressure_msl,wind_speed_10m,dew_point_2m,visibility,uv_index,precipitation_probability';
-  const diaVars = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max';
+  const diaVars = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset';
   const [pd, ph] = await Promise.all([
     pegar(`${base}&past_days=1&forecast_days=6&daily=${diaVars}`, buscar),
     pegar(`${base}&forecast_days=2&hourly=${horaVars}`, buscar)
@@ -69,7 +69,7 @@ export async function obterClima(cidade, buscar = fetch, agora = Date.now()) {
     chuva: arred(d.precipitation_probability_max && d.precipitation_probability_max[k])
   }));
   const horas = [];
-  for (let k = i; k < h.time.length && horas.length < 8; k += 2) {
+  for (let k = i; k < h.time.length && horas.length < 12; k += 2) {
     horas.push({
       hora: h.time[k].slice(11, 13),
       temp: arred(h.temperature_2m[k]),
@@ -78,6 +78,9 @@ export async function obterClima(cidade, buscar = fetch, agora = Date.now()) {
       noite: noite(k)
     });
   }
+  const iHoje = d.time.indexOf(hoje);
+  const hm = (v) => (typeof v === 'string' && v.length >= 16 ? v.slice(11, 16) : null);
+  const sol = iHoje >= 0 && d.sunrise && d.sunset ? { nascer: hm(d.sunrise[iHoje]), por: hm(d.sunset[iHoje]) } : null;
   const km = typeof h.visibility[i] === 'number' ? Math.round(h.visibility[i] / 1000) : null;
   return {
     atualizadoEm: new Date(agora).toISOString(),
@@ -97,6 +100,7 @@ export async function obterClima(cidade, buscar = fetch, agora = Date.now()) {
       texto: textoTempo(h.weather_code[i])
     },
     dias,
-    horas
+    horas,
+    sol
   };
 }

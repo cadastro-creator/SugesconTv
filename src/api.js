@@ -264,9 +264,9 @@ export async function tratar(req, env, opcoes = {}) {
     if (metodo !== 'GET') return falha(405, 'Método não permitido.');
     const cidade = lerCidade(url.searchParams.get('c'));
     if (!cidade) return falha(400, 'Informe a cidade (c=Curitiba).');
-    const chaveKv = ('clima:' + cidade.toLowerCase()).slice(0, 500);
+    const chaveKv = ('clima2:' + cidade.toLowerCase()).slice(0, 500);
     const cache = typeof caches !== 'undefined' ? caches.default : null;
-    const chaveCache = new Request(url.origin + '/api/clima?c=' + encodeURIComponent(cidade));
+    const chaveCache = new Request(url.origin + '/api/clima?v=2&c=' + encodeURIComponent(cidade));
     if (cache) {
       const guardada = await cache.match(chaveCache);
       if (guardada) return guardada;
