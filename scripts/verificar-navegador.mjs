@@ -379,6 +379,39 @@ try {
   if (process.env.CAPTURAS) await diag.screenshot({ path: process.env.CAPTURAS + '/diagnostico.png' });
   passo('tela de diagnóstico mostra versão do navegador e testes de gráfico');
 
+  // Editar os interesses de uma página de notícias sem remover o item.
+  // O servidor de teste é http://localhost (o painel só aceita https público), então o salvamento é simulado e o corpo enviado é conferido.
+  const enviados = [];
+  await admin.route('**/api/telas/' + codigo, async (rota) => {
+    const req = rota.request();
+    if (req.method() !== 'PUT') return rota.continue();
+    enviados.push(JSON.parse(req.postData()));
+    await rota.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+  });
+  await admin.bringToFront();
+  await admin.reload();
+  await admin.waitForSelector('.item[data-item="0"]');
+  const antes = await admin.locator('.item').count();
+  await admin.locator('.temaNoticia').nth(0).fill('varejo');
+  await admin.locator('.temaNoticia').nth(1).fill('materiais elétricos');
+  await admin.locator('#formNoticias button[type=submit]').click();
+  await admin.waitForSelector(`.item[data-item="${antes}"] .editar-noticias`);
+  const editor = admin.locator(`.item[data-item="${antes}"] .editar-noticias`);
+  assert.equal(await editor.locator('.temaEditar').nth(0).inputValue(), 'varejo');
+  assert.equal(await editor.locator('.temaEditar').nth(1).inputValue(), 'materiais elétricos');
+  await editor.locator('.temaEditar').nth(1).fill('cabos e fios');
+  await editor.locator('.temaEditar').nth(2).fill('cobre');
+  await editor.locator('button[type=submit]').click();
+  await admin.waitForSelector('#status.salvo:has-text("salvo às")', { timeout: 15000 });
+  const itensEnviados = enviados[enviados.length - 1].itens;
+  assert.equal(itensEnviados.length, antes + 1, 'o item continua (não foi removido)');
+  const itemNot = itensEnviados[antes];
+  assert.equal(new URL(itemNot.paginas[0].url).search, '?t=varejo&t=cabos%20e%20fios&t=cobre');
+  assert.equal(itemNot.nome, 'Notícias: varejo, cabos e fios, cobre');
+  assert.equal(await admin.locator(`.item[data-item="${antes}"] .temaEditar`).nth(2).inputValue(), 'cobre');
+  await admin.unroute('**/api/telas/' + codigo);
+  passo('interesses da página de notícias editados sem remover o item');
+
   // Ignora erros de rede do teste offline.
   const reais = problemas.filter((p) => !/ERR_INTERNET_DISCONNECTED|net::ERR/.test(p));
   assert.deepEqual(reais, [], 'sem erros no console nem violações de CSP');
