@@ -376,7 +376,7 @@ try {
   await misto.waitForSelector('.nt-q4 .nt-dia');
   assert.equal(await misto.locator('.nt-quadro').count(), 4);
   const textoClima = await misto.locator('.nt-q4').innerText();
-  assert.match(textoClima, /CLIMA · Curitiba - Paraná/);
+  assert.match(textoClima, /CLIMA · CURITIBA - PARANÁ/);
   assert.match(textoClima, /23°|22°/);
   assert.match(textoClima, /Parcialmente nublado/);
   assert.match(textoClima, /Tempestade/);
