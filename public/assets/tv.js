@@ -252,7 +252,15 @@
     }, false);
     if (registrando()) iniciarRegistro();
 
+    // App da TV: objeto que abre páginas da rede interna (só a página principal deste site o usa).
+    var ponteLocal = window.SugesconLocal;
+
     var player = new window.PainelPlayer($('palco'), {
+      mostrarLocal: ponteLocal
+        ? function (url) {
+            ponteLocal.postMessage(url);
+          }
+        : null,
       maxQuadros: parseInt(parametro('quadros'), 10) || opcoes.quadros || 0,
       // ?direto=1: abre cada página na hora, sem pré-carregar nem esconder (teste/compatibilidade).
       direto: parametro('direto') === '1' || opcoes.direto === true,

@@ -23,10 +23,36 @@ function erro(mensagem) {
   return { ok: false, erro: mensagem };
 }
 
+// IPv4 da rede interna: 10.x.x.x, 172.16–31.x.x e 192.168.x.x (mesma regra em RedeLocal.java).
+export function ehIpInterno(host) {
+  const m = String(host).match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const [a, b, c, d] = m.slice(1).map(Number);
+  if ([a, b, c, d].some((n) => n > 255)) return false;
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+// Programa da rede interna: "https://172.16.0.10:8003/painel", "http://192.168.0.10:3000" ou
+// sem esquema ("192.168.0.10:3000", que vira http). Só o app da TV abre (ver README). Devolve null se não for um endereço desses.
+function enderecoInterno(bruto) {
+  if (!/^(https?:\/\/)?\d/i.test(bruto)) return null;
+  let u;
+  try {
+    u = new URL(/^https?:\/\//i.test(bruto) ? bruto : 'http://' + bruto);
+  } catch {
+    return null;
+  }
+  if (u.username || u.password || !ehIpInterno(u.hostname)) return null;
+  return u;
+}
+
 // Garante https, sem IPs, sem localhost, sem usuário/senha e sem porta.
+// Única exceção: http:// ou https:// com IP da rede interna (devolve local: true).
 export function validarEndereco(texto) {
   const bruto = String(texto == null ? '' : texto).trim();
   if (!bruto) return erro('Cole um link.');
+  const interno = enderecoInterno(bruto);
+  if (interno) return { ok: true, url: interno, local: true };
   if (/^http:\/\//i.test(bruto)) return erro('Use um link que comece com https:// (http:// não é seguro).');
   if (!/^https:\/\//i.test(bruto)) {
     if (/^[a-z][a-z0-9+.-]*:/i.test(bruto)) return erro('Só são aceitos links que começam com https://.');
@@ -167,6 +193,7 @@ export function analisarLink(texto, base) {
   const v = validarEndereco(bruto);
   if (!v.ok) return v;
   const u = v.url;
+  if (v.local) return { ok: true, tipo: 'site', url: u.href, pagina: null, local: true };
   const host = u.hostname.toLowerCase();
   if (HOSTS_YOUTUBE.includes(host)) return youtube(u);
   if (HOSTS_LOOKER.includes(host)) return looker(u, base);

@@ -147,6 +147,8 @@ export function validarItens(itens) {
       if (!v.ok) throw new Error(`Item ${i + 1}, página ${j + 1}: ${v.erro}`);
       const r = { url: v.url.href, segundos: inteiro(p.segundos, 30, 5, 3600) };
       // Modo imagem por página (telas antigas tinham só a marcação do item inteiro).
+      // Páginas da rede interna nunca: o robô das fotos não chega até elas.
+      if (v.local) return r;
       if (p.imagem === true || (p.imagem === undefined && item.imagem === true)) r.imagem = true;
       return r;
     });
@@ -523,6 +525,11 @@ export async function tratar(req, env, opcoes = {}) {
     const base = corpo.base && TIPOS.includes(corpo.base.tipo) && typeof corpo.base.url === 'string' ? corpo.base : null;
     const r = analisarLink(corpo.url, base);
     if (!r.ok) return json(r);
+    // O site na nuvem não alcança a rede interna: não há o que conferir.
+    if (r.local) {
+      const aviso = 'Página da rede interna: aparece só no app da TV ligado na mesma rede (não aparece na prévia).';
+      return json({ ...r, nome: nomeSugerido(r), aviso });
+    }
     const v = await verificarExibicao(r.url, url.origin, opcoes.buscar);
     if (v.permitido === false) return json({ ok: false, erro: MSG_BLOQUEADO, bloqueado: true });
     const res = { ...r, nome: nomeSugerido(r) };

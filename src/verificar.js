@@ -58,7 +58,8 @@ export async function verificarExibicao(url, origemPainel, buscar = fetch) {
     let atual = url;
     for (let i = 0; i <= MAX_REDIRECIONAMENTOS; i++) {
       const v = validarEndereco(atual);
-      if (!v.ok) return { permitido: false, motivo: 'redirecionamento', erro: v.erro };
+      // O servidor nunca busca endereços da rede interna.
+      if (!v.ok || v.local) return { permitido: false, motivo: 'redirecionamento', erro: v.erro };
       const resp = await buscar(v.url.href, {
         method: 'GET',
         redirect: 'manual',

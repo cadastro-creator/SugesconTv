@@ -1,5 +1,5 @@
 // Painel de gestão do SugesconTv.
-import { TIPOS, MODELOS, modeloCotacao, modeloNoticias } from './links.js';
+import { TIPOS, MODELOS, modeloCotacao, modeloNoticias, validarEndereco } from './links.js';
 import { qrSvg } from './qr.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +26,11 @@ const estado = {
 };
 
 // ---------- utilidades ----------
+
+// Página de um programa da rede interna (só o app da TV abre; sem modo imagem).
+function redeInterna(pg) {
+  return validarEndereco(pg.url).local === true;
+}
 
 function h(tag, atributos = {}, ...filhos) {
   const el = document.createElement(tag);
@@ -513,7 +518,7 @@ function desenharItens() {
           'div',
           { class: 'item-opcoes' },
           item.pausado ? h('strong', {}, 'Pausado: não aparece na TV.') : null,
-          h(
+          item.paginas.every(redeInterna) ? null : h(
             'label',
             { class: 'modo-imagem', title: 'A TV mostra uma foto da página, tirada a cada 10 min (seg–sex, 7h–19h). Mais leve; sem tempo real.' },
             h('input', {
@@ -583,7 +588,7 @@ function desenharItens() {
                 }),
                 ' s'
               ),
-              h(
+              redeInterna(pg) ? h('span', {}, 'Rede interna') : h(
                 'label',
                 { class: 'modo-imagem', title: 'Modo imagem: a TV mostra uma foto desta página, tirada a cada 10 min.' },
                 h('input', {

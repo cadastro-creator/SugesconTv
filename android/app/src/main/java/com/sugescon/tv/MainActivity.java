@@ -9,6 +9,10 @@ import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.net.Uri;
+import android.widget.FrameLayout;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import androidx.webkit.ScriptHandler;
@@ -29,6 +33,7 @@ public class MainActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
+    private JanelaLocal janelaLocal;
     private ScriptHandler scriptSemWebGpu;
 
     /** Roda no início de cada página e de cada iframe: remove o WebGPU (navigator.gpu). */
@@ -82,7 +87,14 @@ public class MainActivity extends Activity {
         aplicarSemWebGpu();
         web.addJavascriptInterface(new Ponte(), "SugesconApp");
         web.setWebChromeClient(new WebChromeClient());
+        janelaLocal = new JanelaLocal(this);
+        ligarRedeLocal();
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icone) {
+                janelaLocal.fechar(); // a página da TV recarregou
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest pedido) {
                 // A página principal fica sempre no site configurado.
@@ -102,7 +114,10 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        setContentView(web);
+        FrameLayout tela = new FrameLayout(this);
+        tela.addView(web);
+        tela.addView(janelaLocal);
+        setContentView(tela);
         aplicarCompatibilidade();
         ocultarBarras();
         web.loadUrl(Config.urlTv(this));
@@ -136,7 +151,28 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (web != null) web.destroy();
+        if (janelaLocal != null) janelaLocal.destroy();
         super.onDestroy();
+    }
+
+    /**
+     * A página da TV pede para abrir programas da rede interna. O objeto só existe nas páginas do
+     * site configurado, e só a principal é atendida: sites de terceiros exibidos não o acessam.
+     */
+    private void ligarRedeLocal() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        try {
+            WebViewCompat.addWebMessageListener(web, "SugesconLocal", Collections.singleton(Config.site(this)),
+                    new WebViewCompat.WebMessageListener() {
+                        @Override
+                        public void onPostMessage(WebView v, WebMessageCompat msg, Uri origem, boolean principal,
+                                JavaScriptReplyProxy resposta) {
+                            if (principal) janelaLocal.abrir(msg.getData());
+                        }
+                    });
+        } catch (IllegalArgumentException e) {
+            // Endereço do site em formato que o WebView não aceita: segue sem a rede interna.
+        }
     }
 
     /** Chamada pela página da TV ("Reiniciar TVs" e reinício das 4h). */
@@ -205,6 +241,7 @@ public class MainActivity extends Activity {
     private void aplicarCompatibilidade() {
         if (web == null) return;
         int tipo = Config.compatibilidade(this) ? View.LAYER_TYPE_SOFTWARE : View.LAYER_TYPE_NONE;
+        if (janelaLocal != null && janelaLocal.getLayerType() != tipo) janelaLocal.setLayerType(tipo, null);
         if (web.getLayerType() != tipo) web.setLayerType(tipo, null);
     }
 
