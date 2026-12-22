@@ -77,7 +77,7 @@ test('Sites: qualquer https público é aceito como site', () => {
 test('Recusas: http, IPs, localhost, portas, credenciais e outros esquemas', () => {
   const recusados = [
     'http://exemplo.com',
-    'https://192.168.0.10/painel',
+    'https://8.8.8.8/painel',
     'https://2130706433/',
     'https://0x7f.1/',
     'https://[::1]/',
@@ -142,4 +142,20 @@ test('YouTube: converte watch, youtu.be, shorts e embed para o formato incorpora
   }
   assert.equal(analisarLink('https://www.youtube.com/playlist?list=PL123').ok, false);
   assert.equal(analisarLink('https://www.youtube.com/').ok, false);
+});
+
+test('Rede interna: IP privado com porta, em http ou https', () => {
+  const r = analisarLink('https://172.16.0.147:8003/separacao/painel');
+  assert.deepEqual(
+    [r.ok, r.tipo, r.local, r.url],
+    [true, 'site', true, 'https://172.16.0.147:8003/separacao/painel']
+  );
+  assert.equal(analisarLink('192.168.0.10:3000').url, 'http://192.168.0.10:3000/');
+  assert.equal(validarEndereco('http://10.0.0.5/x').local, true);
+});
+
+test('Rede interna: recusa IP público, localhost, nomes e usuário/senha', () => {
+  for (const u of ['http://8.8.8.8:80', 'http://172.32.0.1', 'http://127.0.0.1:3000', 'http://localhost:3000', 'http://meupc:3000', 'http://u:s@192.168.0.1']) {
+    assert.equal(validarEndereco(u).ok, false, u);
+  }
 });

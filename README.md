@@ -48,6 +48,14 @@ A TV mostra todas as páginas do item 1, depois todas as do item 2, e assim por 
 
 ## 3) Como pegar o link de cada página
 
+**Programa na rede interna (ex.: `https://172.16.0.147:8003/painel`)**
+1. Cole o endereço em **Adicionar dashboard**, com o número IP, a porta e o caminho. Sem `http://` ou `https://` na frente, vale `http`.
+2. Só funciona no **app da TV** (versão nova), com a TV na mesma rede do computador. Não aparece na prévia do painel, no navegador da TV nem no modo imagem.
+3. Só são aceitos IPs internos (`10.x.x.x`, `172.16–31.x.x`, `192.168.x.x`). Nomes (`meupc`, `.local`) e `localhost` não.
+4. No computador do programa: faça o servidor escutar em `0.0.0.0` (não só em `localhost`), libere a porta no firewall e fixe o IP no roteador.
+5. A TV não digita login: a página precisa abrir sem pedir usuário e senha.
+6. O app aceita certificado próprio (autoassinado) **apenas** nesses IPs. Isso protege menos que um certificado válido: use só em rede de confiança.
+
 **Looker Studio**
 1. No relatório: **Arquivo → Incorporar relatório → marque “Ativar incorporação”**.
 2. **Compartilhar → Acesso geral: “Qualquer pessoa com o link pode ver”**.

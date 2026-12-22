@@ -24,6 +24,8 @@
  *   aoMostrar: function(pagina) - chamada quando uma página aparece
  *   aoVazio: function(vazio) - chamada quando a lista fica vazia/deixa de estar
  *   aoEvento: function(texto) - registro do que acontece (para o log da TV)
+ *   mostrarLocal: function(url) - abre no app a página da rede interna ('' fecha). Sem ela
+ *           (navegador, prévia, app antigo) aparece só o aviso.
  */
 (function (global) {
   'use strict';
@@ -61,6 +63,28 @@
     // Com o registro ligado, o YouTube passa a informar a qualidade do vídeo (vai para o log da TV).
     var yt = /^https:\/\/www\.youtube\.com\/embed\//.test(url);
     el.src = yt && sonda ? url + '&enablejsapi=1&origin=' + encodeURIComponent(window.location.origin) : url;
+    palco.appendChild(el);
+    return el;
+  }
+
+  // Páginas da rede interna (IP 10.x, 172.16–31.x ou 192.168.x) não cabem num iframe do site (http
+  // ou certificado próprio são bloqueados): o app da TV as abre numa janela própria por cima. O quadro aqui é só o aviso que fica por baixo.
+  function ehLocal(url) {
+    return /^https?:\/\/(10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})(:\d+)?([\/?#]|$)/i.test(url);
+  }
+
+  function novoAvisoLocal(palco, url, noApp) {
+    var el = document.createElement('div');
+    el.className = 'pnt-quadro';
+    var s = document.createElement('span');
+    s.appendChild(
+      document.createTextNode(
+        noApp
+          ? 'Abrindo ' + url + ' — se não aparecer, confira se o programa está ligado e se a TV está na mesma rede.'
+          : 'Página da rede interna (' + url + '): aparece só no app SugesconTv atualizado, na mesma rede.'
+      )
+    );
+    el.appendChild(s);
     palco.appendChild(el);
     return el;
   }
@@ -163,6 +187,7 @@
     this.visivel = null;
     this.esperando = null;
     this.pos = -1;
+    this._local('');
   };
 
   // Vídeos do YouTube congelam quando a TV desliga/liga com o app aberto (a página fica oculta e o
@@ -177,6 +202,10 @@
         q.el.src = url;
       } catch (e) {}
     }
+  };
+
+  PainelPlayer.prototype._local = function (url) {
+    if (this.op.mostrarLocal) this.op.mostrarLocal(url);
   };
 
   PainelPlayer.prototype._ev = function (tipo, url, extra) {
@@ -208,6 +237,7 @@
 
   PainelPlayer.prototype._descartar = function (q) {
     this._ev('descartada', q.url);
+    if (this.visivel === q && ehLocal(q.url)) this._local('');
     removerIframe(q.el);
     removerIframe(q.novo);
     q.el = null;
@@ -233,6 +263,13 @@
     q.pronto = false;
     q.inicioCarga = agora();
     this._ev('carregando', q.url);
+    if (ehLocal(q.url)) {
+      q.el = novoAvisoLocal(this.palco, q.url, !!this.op.mostrarLocal);
+      q.el.className += ' pnt-local';
+      q.pronto = true;
+      q.carregadoEm = agora();
+      return;
+    }
     q.el = novoIframe(this.palco, q.url, function (el) {
       if (q.el !== el || !self.rodando) return;
       q.pronto = true;
@@ -278,6 +315,12 @@
   PainelPlayer.prototype._recarregar = function (q) {
     var self = this;
     if (q.novo || !q.el) return;
+    if (ehLocal(q.url)) {
+      q.ultimaRecarga = agora();
+      // Escondida não precisa: o app abre de novo a cada exibição.
+      if (this.visivel === q) this._local(q.url);
+      return;
+    }
     this._ev('recarregando', q.url);
     q.ultimaRecarga = agora();
     var limiteTempo = setTimeout(function () {
@@ -365,7 +408,7 @@
       var p = this.pos < 0 ? t - 1 : (this.pos + t) % n;
       var q = this.quadros[this.seq[p].url];
       // Sem conexão: só gira entre as páginas que já estão carregadas.
-      if (offline && !(q && q.pronto)) continue;
+      if (offline && !ehLocal(this.seq[p].url) && !(q && q.pronto)) continue;
       this._mostrarQuandoPronta(p, 0);
       return;
     }
@@ -376,6 +419,10 @@
     var self = this;
     var n = this.seq.length;
     var q = this._quadro(this.seq[p]);
+    if (ehLocal(q.url)) {
+      this._exibir(q, p);
+      return;
+    }
     if (this.direto) {
       // Modo direto: mostra já, carregando na frente de quem olha.
       this._exibir(q, p);
@@ -410,7 +457,7 @@
   // Começa a desenhar a página por trás da atual (sem aparecer).
   PainelPlayer.prototype._preparar = function (q) {
     if (!q || !q.pronto || !q.el || q === this.visivel) return;
-    if (/pnt-preparando/.test(q.el.className)) return;
+    if (ehLocal(q.url) || /pnt-preparando/.test(q.el.className)) return;
     q.el.className = 'pnt-quadro pnt-preparando';
     q.preparadoDesde = agora();
     this._ev('preparando', q.url);
@@ -469,16 +516,18 @@
     var pg = this.seq[p];
     this.pos = p;
     if (anterior !== q) {
-      q.el.className = 'pnt-quadro pnt-visivel';
+      q.el.className = 'pnt-quadro pnt-visivel' + (ehLocal(q.url) ? ' pnt-local' : '');
       q.preparadoDesde = 0;
       this.visivel = q;
+      this._local(ehLocal(q.url) ? q.url : '');
       if (anterior && anterior.el) {
         var el = anterior.el;
-        el.className = 'pnt-quadro pnt-saindo';
+        var local = ehLocal(anterior.url) ? ' pnt-local' : '';
+        el.className = 'pnt-quadro pnt-saindo' + local;
         setTimeout(function () {
           if (self.visivel === anterior || anterior.el !== el) return;
           if (!self.direto && self.quadros[anterior.url] === anterior && self._naSequencia(anterior.url)) {
-            el.className = 'pnt-quadro';
+            el.className = 'pnt-quadro' + local;
             if (self.prepararJa && self._ehProxima(anterior)) self._preparar(anterior);
           } else self._descartar(anterior);
         }, TRANSICAO_MS + 100);

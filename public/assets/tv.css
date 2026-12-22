@@ -56,6 +56,14 @@ body.pnt-tv * { cursor: none; }
   opacity: 0;
   z-index: 4;
 }
+/* Aviso por baixo da página da rede interna. */
+.pnt-quadro.pnt-local {
+  color: #ddd;
+  background: #111;
+  font: 24px/1.4 Arial, Helvetica, sans-serif;
+  text-align: center;
+}
+.pnt-local span { display: block; padding: 35vh 40px 0; }
 .pnt-mensagem {
   position: absolute;
   left: 0;
