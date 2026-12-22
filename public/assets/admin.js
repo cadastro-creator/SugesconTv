@@ -414,7 +414,7 @@ function numero(valor, padrao, min, max) {
 function encurtar(url) {
   try {
     const u = new URL(url);
-    return u.hostname + u.pathname;
+    return u.host + u.pathname; // host inclui a porta
   } catch {
     return url;
   }
